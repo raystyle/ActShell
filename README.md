@@ -1,40 +1,57 @@
-# SplashShell — REPL-sharing MCP for AI Co-Driving
+# SplashShell — 面向 AI 协同驾驶的 REPL 共享 MCP
 
 <div align="center">
   <img src="https://github.com/user-attachments/assets/1343f694-1c05-4899-9faa-d2b1138aa3ba" alt="social-image" width="640" />
 </div>
 
-**A REPL-sharing MCP server for AI that actually holds a session.** Shell, Python, Node, a language debugger — whatever you'd open a REPL window for, splashshell keeps it live between tool calls. Load `Import-Module Az` once and let AI run 50 follow-up cmdlets in milliseconds each; drop into `pdb` once and let AI step, inspect, and fix without restarting the process. Watch every command happen in a real terminal window — the same one you can type into yourself.
+**一个真正保持会话存活的 REPL 共享 MCP 服务器。** Shell、Python、Node、语言调试器——凡是你会开一个 REPL 窗口的东西,splashshell 都能让它在工具调用之间持续存活。`Import-Module Az` 只加载一次,之后 AI 每条后续 cmdlet 都在毫秒级完成;`pdb` 只进一次,AI 就能设断点、查状态、修代码而不必重启进程。每条命令都在一个真实的终端窗口里发生——就是你自己在敲键盘的那个窗口。
 
 > [!NOTE]
-> **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell), version line `0.15.1-ray.1`. Adds a **bun adapter** and **persisted REPL history** for node/python/bun. Source-built binary distribution only — see [Install](#install) below: build the exe, register it directly as an MCP server over stdio.
+> **raystyle fork**,基于 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell),版本线 `0.15.1-ray.1`。新增 **bun 适配器**与 node/python/bun 的 **REPL 历史持久化**。仅以源码构建的二进制分发——见下方[安装与部署](#安装与部署):构建 exe,直接注册为 stdio MCP 服务器。
 
-## Install
+## 安装与部署
 
-No runtime prerequisite — splashshell is a self-contained NativeAOT single exe (~15–17 MB) with zero .NET / node / npm dependencies. Build it, then register the **absolute binary path** as an MCP server; it speaks MCP over stdio directly — no node launcher, no package manager in the chain.
+无运行时前置依赖——splashshell 是自包含 NativeAOT 单文件 exe(约 15–17 MB),零 .NET / node / npm 依赖。构建后,把**二进制路径**注册为 MCP 服务器;它直接通过 stdio 说 MCP 协议——链路中没有 node 启动器,没有包管理器。
+
+### 1. 构建
 
 ```bash
 git clone https://github.com/raystyle/SplashShell.git
 cd SplashShell
-dotnet publish -c Release -r win-x64 -o ./dist    # or .\Build.ps1 on Windows
+dotnet publish -c Release -r win-x64 -o ./dist
 ```
 
-**Claude Code** (user scope; JSON backslashes must be escaped):
+Windows 上裸 `dotnet publish` 若报找不到 MSVC link.exe,改用 `.\Build.ps1`——它自动把 vswhere 补进 PATH。
+
+### 2. 项目内加载测试
+
+仓库根目录自带 [.mcp.json](.mcp.json),`command` 用相对路径指向 `dist/splashshell.exe`:在本仓库里起 Claude Code 会话即自动加载(首次使用会请求批准项目级 MCP)。`dist/` 不入库,新 clone 必须先跑第 1 步构建,否则 MCP 服务器起不来。
+
+### 3. 部署到稳定路径并注册客户端
+
+测试满意后,把 exe 拷到仓库外的稳定目录(仓库重建/清理不影响运行中的接入),客户端注册指向该绝对路径:
+
+```powershell
+mkdir "$env:LOCALAPPDATA\Programs\splashshell-fork" -Force
+Copy-Item .\dist\splashshell.exe "$env:LOCALAPPDATA\Programs\splashshell-fork\"
+```
+
+**Claude Code**(user 作用域;JSON 里反斜杠要转义):
 
 ```bash
-claude mcp add-json splash -s user '{"command":"C:\\path\\to\\SplashShell\\dist\\splashshell.exe"}'
+claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\Programs\\splashshell-fork\\splashshell.exe"}'
 ```
 
 <details>
 <summary>Claude Desktop</summary>
 
-Add to `%APPDATA%\Claude\claude_desktop_config.json`:
+加入 `%APPDATA%\Claude\claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "splash": {
-      "command": "C:\\path\\to\\SplashShell\\dist\\splashshell.exe"
+      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\splashshell-fork\\splashshell.exe"
     }
   }
 }
@@ -46,10 +63,10 @@ Add to `%APPDATA%\Claude\claude_desktop_config.json`:
 <summary>OpenCode</summary>
 
 ```bash
-opencode mcp add splash -- C:\path\to\SplashShell\dist\splashshell.exe
+opencode mcp add splash -- C:\Users\you\AppData\Local\Programs\splashshell-fork\splashshell.exe
 ```
 
-This adds splashshell to the global config, `~/.config/opencode/opencode.jsonc` (`%USERPROFILE%\.config\opencode\opencode.jsonc` on Windows). To use it in one project only, put the same entry in that project's `opencode.json` instead:
+这会把 splashshell 写进全局配置 `~/.config/opencode/opencode.jsonc`(Windows 上是 `%USERPROFILE%\.config\opencode\opencode.jsonc`)。只想在单个项目里用时,把同样的条目写进该项目的 `opencode.json`:
 
 ```json
 {
@@ -57,140 +74,146 @@ This adds splashshell to the global config, `~/.config/opencode/opencode.jsonc` 
   "mcp": {
     "splash": {
       "type": "local",
-      "command": ["C:\\path\\to\\SplashShell\\dist\\splashshell.exe"],
+      "command": ["C:\\Users\\you\\AppData\\Local\\Programs\\splashshell-fork\\splashshell.exe"],
       "timeout": 180000
     }
   }
 }
 ```
 
-OpenCode gives up on a tool call after 60 seconds unless the entry sets `timeout` (in milliseconds; seen with OpenCode 1.19.6). `execute_command` accepts `timeout_seconds` up to 170, so add `"timeout": 180000` to the entry, as above; `opencode mcp add` does not write it. Without it, a command given more than 60 seconds is cut off by OpenCode at 60.
+OpenCode 会在 60 秒后放弃工具调用,除非条目里设了 `timeout`(毫秒;实测于 OpenCode 1.19.6)。`execute_command` 的 `timeout_seconds` 上限是 170,所以像上面那样加 `"timeout": 180000`;`opencode mcp add` 不会自动写入。不设的话,超过 60 秒的命令会被 OpenCode 在 60 秒处掐断。
 
 </details>
 
-## Why splashshell?
+### 4. 重建与升级注意
 
-splashshell gives AI a **stateful and visible** REPL session — the same window you can read along with and type into yourself. That combination unlocks workflows other MCP servers can't support: secrets the AI never sees, full PowerShell module ecosystems, real debugger sessions.
+- `Build.ps1` 发布前会先杀掉运行中的 splashshell.exe(MCP proxy 与 worker 控制台都是),进行中的 MCP 会话随之断开——重启客户端会话即重连。
+- 控制台 worker 独立存活,proxy 重启后按孤儿管道重新认领(re-claim),REPL 里的变量、已加载模块不丢。
+- 升级稳定路径部署:构建 → 停旧进程 → 拷贝 `dist\splashshell.exe` 覆盖目标;运行中的 exe 被锁,直接覆盖会失败。
 
-### Sensitive operations stay sensitive
+## 为什么选 splashshell?
 
-When a command needs a passphrase, MFA code, or other secret — `Read-Host -AsSecureString`, `gpg --sign`, `ssh-add`, `sudo`, cloud CLI MFA prompts — you type it directly into the visible window. The keystrokes go to the running program, not to the terminal output stream the AI sees. The AI orchestrates the workflow ("run the publish build, sign with my key, then push the tag") but never sees the secret itself.
+splashshell 给 AI 一个**有状态、且看得见**的 REPL 会话——同一个窗口,你能跟着读,也能亲手往里敲。这个组合解锁了其他 MCP 服务器做不到的工作流:AI 永远看不到的机密、完整的 PowerShell 模块生态、真正的调试器会话。
 
-This is impossible with stdin-piped MCP shells, where the AI must somehow supply the secret. Interactive build pipelines that involve code-signing keys, hardware token PINs, or two-factor codes work naturally on splashshell — the human stays in the loop only for the moment that requires them, and the AI handles everything around it.
+### 敏感操作保持敏感
 
-### PowerShell becomes a first-class AI environment
+当命令需要口令、MFA 验证码或其他机密时——`Read-Host -AsSecureString`、`gpg --sign`、`ssh-add`、`sudo`、云 CLI 的 MFA 提示——你直接在可见窗口里输入。按键进的是正在运行的程序,而不是 AI 能看到的终端输出流。AI 编排整个流程("跑发布构建,用我的密钥签名,然后推 tag"),但机密本身它永远看不到。
 
-Session persistence helps every shell, but for **PowerShell it's transformative**. Most MCP shell servers spin up a fresh subshell per command — which makes real PowerShell workflows impractical:
+stdin 管道式的 MCP shell 做不到这一点——那种模式下 AI 必须以某种方式提供机密。涉及代码签名密钥、硬件令牌 PIN、两步验证码的交互式构建管线,在 splashshell 上自然成立——人只在真正需要人的那一秒介入,其余全部由 AI 处理。
 
-- **10,000+ modules on [PowerShell Gallery](https://www.powershellgallery.com/).** Az (Azure), AWS.Tools, Microsoft.Graph (Entra ID / M365), ExchangeOnlineManagement, PnP.PowerShell, SqlServer, ActiveDirectory — plus every CLI in PATH (git, docker, kubectl, terraform, gh, az, aws, gcloud) and full access to .NET types.
-- **30–70 second cold imports, paid once.** `Import-Module Az.Compute, Az.Storage, Az.Network` can take over a minute on the first call. A subshell-per-command MCP server pays that cost on *every* command and the AI gives up on Azure workflows entirely. With splashshell, the AI imports once and every subsequent cmdlet runs in milliseconds.
-- **Live .NET object graphs.** PowerShell pipes rich objects, not text. After `$vms = Get-AzVM -Status`, the AI can chain arbitrary follow-ups against the live object — filter, group, drill into nested properties — without re-hitting Azure. In a one-shot MCP server, that object vanishes the moment the command returns.
-- **Interactive build-up of complex work.** Set a variable, inspect it, reshape it, feed it back into the next cmdlet. Build a multi-step workflow one command at a time with every previous step's result still in scope.
+### PowerShell 成为 AI 的一等环境
+
+会话持久化对所有 shell 都有帮助,但对 **PowerShell 是质变**。大多数 MCP shell 服务器每条命令起一个新子 shell——这让真正的 PowerShell 工作流无法落地:
+
+- **[PowerShell Gallery](https://www.powershellgallery.com/) 上 10,000+ 个模块。** Az (Azure)、AWS.Tools、Microsoft.Graph (Entra ID / M365)、ExchangeOnlineManagement、PnP.PowerShell、SqlServer、ActiveDirectory——外加 PATH 里所有 CLI(git、docker、kubectl、terraform、gh、az、aws、gcloud)和完整的 .NET 类型访问。
+- **30–70 秒的冷导入,只付一次。** `Import-Module Az.Compute, Az.Storage, Az.Network` 首次调用可能超过一分钟。每命令一子 shell 的 MCP 服务器*每条命令*都要重付这个成本,AI 干脆放弃 Azure 工作流。在 splashshell 上,AI 导入一次,之后每条 cmdlet 毫秒级返回。
+- **活的 .NET 对象图。** PowerShell 管道里流的是富对象,不是文本。`$vms = Get-AzVM -Status` 之后,AI 可以对这个活对象做任意后续操作——过滤、分组、下钻嵌套属性——不再回打 Azure。一次性 MCP 服务器里,命令一返回对象就没了。
+- **复杂工作的交互式搭建。** 设一个变量、检查它、改造它、喂给下一条 cmdlet。一次一条命令搭出多步工作流,之前每一步的结果都还在作用域里。
 
 ```powershell
-# Command 1 — cold import, paid once for the whole session
+# 命令 1 —— 冷导入,整个会话只付一次
 Import-Module Az.Compute, Az.Storage, Az.Network
 
-# Command 2 — instant; capture the result into a variable
+# 命令 2 —— 毫秒级;结果捕获进变量
 $vms = Get-AzVM -Status
 
-# Command 3 — instant; same session, $vms still in scope
+# 命令 3 —— 毫秒级;同一会话,$vms 仍在作用域
 $vms | Where-Object PowerState -eq "VM running" |
     Group-Object Location | Sort-Object Count -Descending
 
-# Command 4 — instant; reach into a new service, same session
+# 命令 4 —— 毫秒级;够到新服务,还是同一会话
 Get-AzStorageAccount | Where-Object { -not $_.EnableHttpsTrafficOnly }
 ```
 
-PowerShell on splashshell is the difference between **"AI can answer one-off questions"** and **"AI can do real infrastructure work."** bash and cmd are fully supported too, but pwsh is where splashshell shines.
+splashshell 上的 PowerShell,就是 **"AI 能回答一次性问题"** 和 **"AI 能做真正的基础设施工作"** 的差别。bash 和 cmd 也完整支持,但 pwsh 才是 splashshell 最闪亮的地方。
 
-### Full transparency, in both directions
+### 双向全透明
 
-splashshell opens a **real, visible terminal window**. You see every AI command as it runs — same characters, same output, same prompt — and you can type into the same window yourself at any time. When a command hangs on an interactive prompt, stalls in watch mode, or just needs a Ctrl+C, the AI can read what's currently on the screen and send keystrokes (Enter, y/n, arrow keys, Ctrl+C) back to the running command — diagnosing and responding without human intervention.
+splashshell 打开一个**真实的、可见的终端窗口**。每条 AI 命令运行时你都看得见——同样的字符、同样的输出、同样的提示符——而且你随时可以亲手往同一个窗口里敲。当一条命令卡在交互提示上、停在 watch 模式里、或者就是需要个 Ctrl+C,AI 能读到屏幕当前内容,并把按键(回车、y/n、方向键、Ctrl+C)发回正在运行的命令——无需人肉介入就能诊断并响应。
 
-## Tools
+## 工具
 
-### Shell tools
+### Shell 工具
 
-| Tool | Description |
+| 工具 | 说明 |
 |------|-------------|
-| `list_shells` | Enumerate every adapter this splashshell build accepts as the `shell` argument — shells, REPLs, and debuggers. Each entry reports name, aliases, description, family (`shell` / `repl` / `debugger`), source (embedded vs. external YAML from `~/.splashshell/adapters`), and the resolved absolute executable path `start_console` would launch (or a `not found in PATH` note). Also surfaces startup load issues (parse errors, collisions, overrides) so an adapter YAML that silently failed to register is discoverable at runtime. Use before `start_console` to check what is actually available, or when diagnosing why an expected shell name is unrecognized. |
-| `start_console` | Open a visible terminal window. Pick any adapter — shells (bash, pwsh, zsh, cmd), REPLs (python, node, bun, racket, ccl, abcl, sbcl, bb, fsi, jshell, groovysh, lua, deno, sqlite3), or debuggers (perldb, jdb, pdb). Optional `cwd`, `banner`, and `reason` parameters. Reuses an existing standby of the same adapter unless `reason` is provided. |
-| `execute_command` | Run a pipeline. Optionally specify `shell` to target a specific shell type — finds an existing console of that shell, or auto-starts one. Times out cleanly with output cached for `wait_for_completion`. On timeout, includes a `partialOutput` snapshot so the AI can diagnose stuck commands immediately. |
-| `wait_for_completion` | Block until busy consoles finish and retrieve cached output (use after a command times out). |
-| `peek_console` | Read-only snapshot of what a console is currently displaying. On Windows, reads the console screen buffer directly (exact match with the visible terminal). On Linux/macOS, uses a built-in VT terminal interpreter as fallback. Specify a console by display name, PID, or adapter name (when only one console runs it), or omit to peek at the active console. Reports busy/idle state, running command, and elapsed time. |
-| `send_input` | Send raw keystrokes to a **busy** console's PTY input. Use `\r` for Enter, `\x03` for Ctrl+C, `\x1b[A` for arrow up, etc. Rejected when the console is idle (use `execute_command` instead). Console must be specified explicitly — no implicit routing, for safety. Max 256 chars per call. |
+| `list_shells` | 枚举本 splashshell 构建接受为 `shell` 参数的全部适配器——shell、REPL、调试器。每项报告名称、别名、描述、家族(`shell` / `repl` / `debugger`)、来源(内嵌 vs `~/.splashshell/adapters` 外部 YAML),以及 `start_console` 实际会启动的解析后可执行文件绝对路径(或 `not found in PATH` 说明)。还会暴露启动时的加载问题(解析错误、名称冲突、覆盖),静默注册失败的适配器 YAML 在运行时可见。在 `start_console` 之前用它确认实际可用项,或排查某个 shell 名不被识别的原因。 |
+| `start_console` | 打开一个可见终端窗口。任选适配器——shell(bash、pwsh、zsh、cmd)、REPL(python、node、bun、racket、ccl、abcl、sbcl、bb、fsi、jshell、groovysh、lua、deno、sqlite3)或调试器(perldb、jdb、pdb)。可选 `cwd`、`banner`、`reason` 参数。除非提供 `reason`,否则复用同适配器的既有待机控制台。 |
+| `execute_command` | 运行一条管线。可用 `shell` 指定目标 shell 类型——找到该 shell 的既有控制台,或自动起一个。超时干净返回,输出缓存给 `wait_for_completion`;超时响应带 `partialOutput` 快照,AI 可立即诊断卡住的命令。 |
+| `wait_for_completion` | 阻塞到繁忙控制台完成并取回缓存输出(命令超时后使用)。 |
+| `peek_console` | 只读快照:控制台当前显示什么。Windows 上直接读控制台屏幕缓冲(与可见终端逐字一致);Linux/macOS 用内置 VT 终端解释器兜底。可按显示名、PID 或适配器名(仅一台运行该适配器时)指定控制台,省略则窥视活动控制台。报告忙/闲状态、运行中命令与已耗时。 |
+| `send_input` | 向**繁忙**控制台的 PTY 输入发送原始按键。`\r` 是回车、`\x03` 是 Ctrl+C、`\x1b[A` 是方向键上,以此类推。控制台空闲时拒绝(改用 `execute_command`)。必须显式指定控制台——出于安全不做隐式路由。每次调用最多 256 字符。 |
 
-Status lines include the console name, shell family, exit code, duration, and current directory:
+状态行包含控制台名、shell 家族、退出码、耗时和当前目录:
 
 ```
 ✓ #12345 Sapphire (bash) | Status: Completed | Pipeline: ls /tmp | Duration: 0.6s | Location: /tmp
 ```
 
-### File tools
+### 文件工具
 
-Claude Code–compatible file primitives (`read_file`, `write_file`, `edit_file`, `search_files`, `find_files`), useful when the MCP client doesn't already provide them.
+Claude Code 兼容的文件原语(`read_file`、`write_file`、`edit_file`、`search_files`、`find_files`),MCP 客户端没有自带时可用。
 
-## Adapters
+## 适配器
 
-splashshell ships **21 adapters** — 4 shells, 14 language REPLs, 3 debuggers — all defined declaratively in YAML and driven by a shared worker runtime. Start any of them with `start_console shell=<name>`, and the same OSC 633 command-lifecycle tracking, session persistence, cache-on-timeout, and auto-routing apply unchanged.
+splashshell 内置 **21 个适配器**——4 个 shell、14 个语言 REPL、3 个调试器——全部以 YAML 声明式定义,由共享的 worker 运行时驱动。用 `start_console shell=<name>` 启动任意一个,同样的 OSC 633 命令生命周期跟踪、会话持久化、超时缓存、自动路由原样生效。
 
-**Shells (4)** — pwsh / powershell, bash, zsh, cmd
+**Shell(4)**——pwsh / powershell、bash、zsh、cmd
 
-**REPLs (14)**
-- **Languages**: Python, Node.js, Bun (TypeScript), Deno (TypeScript), Lua
-- **Lisp**: Racket, CCL / ABCL / SBCL (Common Lisp), Babashka (`bb`, Clojure)
-- **JVM**: jshell (Java), groovysh (Apache Groovy)
-- **Other**: F# Interactive (fsi), SQLite3
+**REPL(14)**
+- **通用语言**:Python、Node.js、Bun(TypeScript)、Deno(TypeScript)、Lua
+- **Lisp**:Racket、CCL / ABCL / SBCL(Common Lisp)、Babashka(`bb`,Clojure)
+- **JVM**:jshell(Java)、groovysh(Apache Groovy)
+- **其他**:F# Interactive(fsi)、SQLite3
 
-The **node, python, and bun** REPL adapters persist command history to `~/.node_repl_history`, `~/.python_history`, and `~/.bun_repl_history` respectively, so up-arrow recall survives across sessions — including for PTY-injected AI commands, which the native readline paths never recorded.
+**node、python、bun** 的 REPL 适配器会把命令历史分别持久化到 `~/.node_repl_history`、`~/.python_history`、`~/.bun_repl_history`,方向键上翻跨会话存活——PTY 注入的 AI 命令也在内,而原生 readline 路径从不记录这些。
 
-**Debuggers (3)** — pdb (Python), perldb (Perl `perl -d`), jdb (Java) — driven via a unified `commands.debugger` vocabulary (step_in / step_over / step_out / continue / print / dump / backtrace / source_list / locals / breakpoint_set / ...) so AI agents drive any debugger with the same operation names, regardless of whether the underlying syntax is `s`, `step`, or otherwise.
+**调试器(3)**——pdb(Python)、perldb(Perl `perl -d`)、jdb(Java)——通过统一的 `commands.debugger` 词汇表驱动(step_in / step_over / step_out / continue / print / dump / backtrace / source_list / locals / breakpoint_set / ...),AI agent 用同一套操作名驱动任何调试器,不管底层语法是 `s`、`step` 还是别的。
 
-Adapter framework: see [adapters/SCHEMA.md](adapters/SCHEMA.md). Custom adapters can be dropped into `~/.splashshell/adapters/*.yaml`, but the schema is still iterating toward a v1 freeze, so upstreaming additions is the safer path for now.
+适配器框架见 [adapters/SCHEMA.md](adapters/SCHEMA.md)。自定义适配器可放进 `~/.splashshell/adapters/*.yaml`,但 schema 仍在向 v1 冻结迭代,目前更稳的做法是把新增上游化。
 
-## Multi-shell behavior
+## 多 shell 行为
 
-Each console tracks its own cwd. When the active console is busy, the AI is auto-routed to a sibling console of the same shell family — started at the source console's cwd — and its next command runs immediately. Manual `cd` in the terminal is detected and the AI is warned before it runs the wrong command in the wrong place.
+每台控制台各自跟踪自己的 cwd。活动控制台忙时,AI 自动路由到同 shell 家族的兄弟控制台——起在源控制台的 cwd 上——下一条命令立刻执行。终端里手动 `cd` 会被检测到,AI 在错误的位置跑错误命令之前会先收到警告。
 
-### Reliability features
+### 可靠性特性
 
-- **Console re-claim**: consoles outlive their parent MCP process — AI client restarts don't kill loaded modules or variables
-- **Cwd drift detection**: a manual `cd` in the terminal triggers a verification warning before the AI runs in the wrong place
-- **Sub-agent isolation**: parallel AI agents get their own consoles, no cross-contamination
-- **Multi-line PowerShell**: heredocs, `foreach`, `try`/`catch`, nested scriptblocks all work via tempfile dot-sourcing
+- **控制台回收**:控制台活得比父 MCP 进程长——AI 客户端重启不丢已加载的模块和变量
+- **cwd 漂移检测**:终端里手动 `cd` 会触发确认警告,AI 不会默默在错误目录干活
+- **子 agent 隔离**:并行的 AI agent 各有各的控制台,零交叉污染
+- **PowerShell 多行**:heredoc、`foreach`、`try`/`catch`、嵌套 scriptblock 全部通过 tempfile 点源执行
 
 <details>
-<summary>Full routing matrix</summary>
+<summary>完整路由矩阵</summary>
 
-| Scenario | Behavior |
+| 场景 | 行为 |
 |---|---|
-| First execute on a new shell | Auto-starts a console; warns so you can verify cwd before re-executing |
-| Active console matches requested shell | Runs immediately |
-| Active console busy, same shell requested | Auto-starts a sibling console **at the source console's cwd** and runs immediately |
-| Switch to a same-shell standby | Runs a standalone `cd` first (with an explicit failure check against the expected directory) so the command runs in the source cwd, then executes the AI's pipeline unchanged |
-| Switch to a different shell | Warns to confirm cwd (cross-shell path translation is not implemented) |
-| User manually `cd`'d in the active console | Warns so the AI can verify the new cwd before running its next command |
+| 新 shell 的首次 execute | 自动起控制台;带警告,让你先确认 cwd 再重发 |
+| 活动控制台匹配请求的 shell | 立即执行 |
+| 活动控制台忙,请求同一 shell | 自动在**源控制台的 cwd** 上起兄弟控制台,立即执行 |
+| 切换到同 shell 待机台 | 先单独跑一条 `cd`(带针对期望目录的显式失败检查),命令落在源 cwd,再原样执行 AI 的管线 |
+| 切换到不同 shell | 警告确认 cwd(跨 shell 路径翻译未实现) |
+| 用户在活动控制台手动 `cd` | 警告,AI 下一条命令前先核对新 cwd |
 
 </details>
 
-## How it works
+## 工作原理
 
-splashshell runs as a stdio MCP server. When the AI calls `start_console`, splashshell spawns itself in `--console` mode as a ConPTY worker, which hosts the actual shell (cmd.exe, pwsh.exe, bash.exe) inside a real Windows console window. The parent process streams stdin/stdout over a named pipe, injects [OSC 633 shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) scripts (the same protocol VS Code uses) to emit explicit command-lifecycle markers, and parses those markers to delimit command output, track cwd, and capture exit codes — no output-silence heuristics, no prompt-string detection.
+splashshell 以 stdio MCP 服务器运行。AI 调用 `start_console` 时,splashshell 以 `--console` 模式把自己再启动一份作为 ConPTY worker,在真实的 Windows 控制台窗口里托管实际的 shell(cmd.exe、pwsh.exe、bash.exe)。父进程通过命名管道流式传输 stdin/stdout,注入 [OSC 633 shell integration](https://code.visualstudio.com/docs/terminal/shell-integration) 脚本(VS Code 同款协议)来发出显式的命令生命周期标记,再解析这些标记来切分命令输出、跟踪 cwd、捕获退出码——不用输出静默启发式,不用提示符字符串猜测。
 
 <details>
-<summary>Architecture diagram</summary>
+<summary>架构图</summary>
 
 ```mermaid
 graph TB
-    Client["MCP Client<br/>(Claude Code, etc.)"]
+    Client["MCP 客户端<br/>(Claude Code 等)"]
 
-    subgraph Proxy["splashshell proxy (stdio MCP server)"]
-        CM["Console Manager<br/>(cwd tracking, re-claim,<br/>cache drain, switching)"]
+    subgraph Proxy["splashshell proxy (stdio MCP 服务器)"]
+        CM["Console Manager<br/>(cwd 跟踪、回收、<br/>缓存排空、切换)"]
         Tools["list_shells<br/>start_console<br/>execute_command<br/>wait_for_completion<br/>peek_console / send_input<br/>read_file / write_file / edit_file<br/>search_files / find_files"]
     end
 
-    subgraph Consoles["Visible Console Windows (each runs splashshell --console)"]
+    subgraph Consoles["可见控制台窗口(每个跑一个 splashshell --console)"]
         subgraph C1["#9876 Sapphire (bash)"]
             PTY1["ConPTY + bash<br/>(+ OSC 633)"]
         end
@@ -202,20 +225,20 @@ graph TB
         end
     end
 
-    User["User"] -- "keyboard" --> C1
-    User -- "keyboard" --> C2
-    User -- "keyboard" --> C3
+    User["用户"] -- "键盘" --> C1
+    User -- "键盘" --> C2
+    User -- "键盘" --> C3
     Client -- "stdio" --> Proxy
-    CM -- "Named Pipe" --> C1
-    CM -- "Named Pipe" --> C2
-    CM -- "Named Pipe" --> C3
-    CM -. "auto-switch<br/>if busy" .-> C1
-    CM -. "shell routing" .-> C2
+    CM -- "命名管道" --> C1
+    CM -- "命名管道" --> C2
+    CM -- "命名管道" --> C3
+    CM -. "忙时自动切换" .-> C1
+    CM -. "shell 路由" .-> C2
 ```
 
 </details>
 
-## Build from source
+## 从源码构建
 
 ```bash
 git clone https://github.com/raystyle/SplashShell.git
@@ -223,44 +246,33 @@ cd SplashShell
 dotnet publish -c Release -r win-x64 -o ./dist
 ```
 
-The csproj has `PublishAot=true`, so the published binary is a NativeAOT single-exe with no .NET runtime dependency. The binary is `./dist/splashshell.exe` (~15 MB) — point your MCP config at that absolute path, as shown under [Install](#install).
+csproj 设了 `PublishAot=true`,发布产物是 NativeAOT 单文件 exe,无 .NET 运行时依赖。产物为 `./dist/splashshell.exe`(约 15 MB)——把 MCP 配置指向它的绝对路径,见[安装与部署](#安装与部署)。
 
 > [!NOTE]
-> This is the **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell). Fork releases carry a `-ray.N` version suffix and are distributed as **source-built binaries only** — run `dotnet publish` (or `Build.ps1`, which also handles the `vswhere` PATH quirk NativeAOT linking needs on Windows) and point your MCP config at the produced `splashshell.exe`. Upstream also publishes npm packages (`splashshell` + `@ytsuda/splashshell-{win32-x64,linux-x64,darwin-arm64}`); this fork publishes none and pushes no `v*` tags, so `npm/` and `.github/workflows/release.yml` keep their upstream shape to stay merge-clean. Fork-only changes are recorded in [CHANGELOG.md](CHANGELOG.md) under the `-ray.N` entries.
+> 这是 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell) 的 **raystyle fork**。fork 版本带 `-ray.N` 后缀,仅以**源码构建二进制**分发——跑 `dotnet publish`(或 `Build.ps1`,它会处理 NativeAOT 链接在 Windows 上需要的 vswhere PATH 问题),把 MCP 配置指向产出的 `splashshell.exe`。上游另发布 npm 包(`splashshell` + `@ytsuda/splashshell-{win32-x64,linux-x64,darwin-arm64}`);本 fork 一个都不发,也不推 `v*` tag,`npm/` 和 `.github/workflows/release.yml` 保持上游原样以维持 merge 干净。fork 独有改动记在 [CHANGELOG.md](CHANGELOG.md) 的 `-ray.N` 条目下。
 
-## Platform support
+## 平台支持
 
-**Windows** is the primary target (ConPTY + Named Pipe, fully tested).
+**Windows** 是主目标(ConPTY + 命名管道,完整测试)。
 
-**Linux / macOS** are functional through the same adapter framework, using forkpty via `posix_spawn` + `POSIX_SPAWN_SETSID` and opening a visible terminal window through `$TERMINAL` (then `gnome-terminal` / `konsole` / `xfce4-terminal` / `mate-terminal` / `alacritty` / `kitty` / `foot` / `xterm` in turn) on Linux and `Terminal.app` on macOS. `start_console` and `execute_command` against bash, pwsh, and python round-trip cleanly; shell integration (OSC 633) fires on all three. See the limitations below for the outstanding interactive-rendering gaps.
+**Linux / macOS** 通过同一套适配器框架可用:forkpty(`posix_spawn` + `POSIX_SPAWN_SETSID`)开 PTY,可见终端窗口在 Linux 上经 `$TERMINAL`(依次尝试 `gnome-terminal` / `konsole` / `xfce4-terminal` / `mate-terminal` / `alacritty` / `kitty` / `foot` / `xterm`)打开,macOS 用 `Terminal.app`。对 bash、pwsh、python 的 `start_console` 与 `execute_command` 往返干净;shell integration(OSC 633)三者全部生效。交互式渲染的遗留缺口见下方已知限制。
 
-## Debugging
+## 调试
 
-Each splashshell worker process writes a per-session log to
-`%TEMP%\splashshell-worker-{PID}.log` on Windows (or the equivalent temp
-directory on Unix). It captures raw PTY bytes during AI commands,
-adapter-level events (OSC markers, regex prompt matches, continuation
-escapes), and every `send_input` call — enough to reconstruct what the
-shell saw and what splashshell did in response. The PID in the filename
-matches the number in console display names (e.g. `#41456 Peony` →
-`splashshell-worker-41456.log`), so if a specific console misbehaves you
-can read its log directly.
+每个 splashshell worker 进程按会话写日志:Windows 上是 `%TEMP%\splashshell-worker-{PID}.log`(Unix 上是等价临时目录)。它捕获 AI 命令期间的原始 PTY 字节、适配器层事件(OSC 标记、正则提示符匹配、续行转义)以及每次 `send_input` 调用——足以复原 shell 看到了什么、splashshell 做了什么响应。文件名里的 PID 与控制台显示名中的编号一致(如 `#41456 Peony` → `splashshell-worker-41456.log`),哪台控制台行为异常可直接读它的日志。
 
-For adapter work there are also two CLI modes that run without an MCP
-client: `splashshell --list-adapters` prints the registry state, and
-`splashshell --adapter-tests` runs each adapter's declared contract tests
-against the real interpreter.
+适配器开发另有两个无需 MCP 客户端的 CLI 模式:`splashshell --list-adapters` 打印注册表状态,`splashshell --adapter-tests` 对真实解释器跑各适配器声明的契约测试。
 
-## Known limitations
+## 已知限制
 
-- **cmd.exe exit codes always read as 0** — cmd's `PROMPT` can't expand `%ERRORLEVEL%` at display time, so AI commands show as `Finished (exit code unavailable)`. Use `pwsh` or `bash` for exit-code-aware work.
-- **Don't `Remove-Module PSReadLine -Force` inside a pwsh session** — PSReadLine's background reader threads survive module unload and steal console input, hanging the next AI command. Not recoverable.
-- **Linux / macOS: interactive rendering after AI commands can drift.** On Unix there's no in-process virtual terminal emulator between splashshell and the hosted shell — the relay is byte-level. DSR cursor-position replies are fabricated from the adapter's known prompt shape, which is accurate enough that shells accept typed input and AI commands capture output correctly (matrix passes for bash / pwsh / python) but not precise enough to keep PSReadLine's history recall or bash readline's prompt redraw fully aligned with the physical cursor after large outputs. A full VT emulator layer is tracked as future work.
+- **cmd.exe 退出码恒为 0**——cmd 的 `PROMPT` 显示时无法展开 `%ERRORLEVEL%`,AI 命令显示为 `Finished (exit code unavailable)`。需要退出码的工作请用 `pwsh` 或 `bash`。
+- **pwsh 会话内不要 `Remove-Module PSReadLine -Force`**——PSReadLine 的后台读线程在模块卸载后仍存活并抢占控制台输入,下一条 AI 命令会挂死。不可恢复。
+- **Linux / macOS:AI 命令后的交互式渲染可能漂移。** Unix 上 splashshell 与托管 shell 之间没有进程内虚拟终端模拟器——转发是字节级的。DSR 光标位置应答由适配器已知提示符形状伪造,精度足以让 shell 接受键入输入、AI 命令正确捕获输出(bash / pwsh / python 矩阵通过),但不足以在大输出之后保持 PSReadLine 的历史回翻或 bash readline 的提示符重绘与物理光标完全对齐。完整 VT 模拟器层在后续计划中。
 
-## Migration
+## 迁移
 
-Migration from upstream's npm packages, if you used them: the upstream project first shipped as `splashshell` on npm for v0.1.0–v0.5.0, was renamed to `@ytsuda/splash` for v0.7.0 and to `@ytsuda/ripple` for v0.8.0–v0.14.1, then returned to `splashshell` at v0.15.0. This fork doesn't use any of them — build the binary per [Install](#install) and point your MCP config at it (`npm rm -g splashshell` / `@ytsuda/ripple` / `@ytsuda/splash` to clean up). Move any custom adapters from `~/.ripple/adapters` to `~/.splashshell/adapters`; old consoles from renamed builds don't see new ones.
+若用过上游 npm 包,从这里迁过来:上游项目 v0.1.0–v0.5.0 以 `splashshell` 之名上 npm,v0.7.0 改名 `@ytsuda/splash`,v0.8.0–v0.14.1 叫 `@ytsuda/ripple`,v0.15.0 改回 `splashshell`。本 fork 一个都不用——按[安装与部署](#安装与部署)构建二进制并把 MCP 配置指向它(清理旧包:`npm rm -g splashshell` / `@ytsuda/ripple` / `@ytsuda/splash`)。自定义适配器从 `~/.ripple/adapters` 挪到 `~/.splashshell/adapters`;改名期构建的旧控制台与新版互不可见。
 
-## License
+## 许可证
 
-MIT. Release notes in [CHANGELOG.md](CHANGELOG.md).
+MIT。发布说明见 [CHANGELOG.md](CHANGELOG.md)。

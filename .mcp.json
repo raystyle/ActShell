@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "splashshell": {
+      "command": "dist/splashshell.exe"
+    }
+  }
+}
