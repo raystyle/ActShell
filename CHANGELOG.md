@@ -2,6 +2,17 @@
 
 All notable changes to splashshell (named ripple for v0.8.0–v0.14.1) are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.15.1-ray.1] - 2026-12-07
+
+**raystyle fork line.** First fork release, on top of upstream [0.15.1]. Fork versions carry a `-ray.N` suffix so fork builds are distinguishable from upstream releases. The fork is distributed as a **source-built binary only**: `dotnet publish -c Release -r win-x64 -o ./dist` (or `Build.ps1`), then point the MCP config at the resulting `splashshell.exe` — no npm packages are published from this fork, so `npm/` and `.github/workflows/release.yml` stay at their upstream shape and no `v*` tag is pushed from here.
+
+### Added
+
+- **Bun adapter (`bun`).** Same launch convention as node: an integration script passed to plain `bun {tempfile}` calls `repl.start()` and monkey-patches `displayPrompt` to emit the OSC 633 command-lifecycle markers around the visible prompt (bun implements node's `repl` module with the same surface). `server.eval` is wrapped with a TypeScript retry — input evaluates as plain JavaScript first, and only on a `SyntaxError` is the body re-run through `Bun.Transpiler`, so TS-only syntax is stripped without changing JS semantics. End TS bodies in an expression rather than a trailing bare identifier, which the transpiler's dead-code pass drops. Every eval appends to `~/.bun_repl_history` so up-arrow recall survives across sessions. Multi-line commands ride the same tempfile + `server.eval` path as node, so `const`/`let`/`class` scoping matches directly-typed input.
+- **node: REPL history persists (`~/.node_repl_history`).** Node's readline only records hand-typed input — PTY-injected lines bypassed the append, so a splashshell-hosted node REPL had no up-arrow recall. `ShellIntegration/integration.js` now wraps `server.eval` to append every evaluated line.
+- **python: REPL history persists (`~/.python_history`).** CPython's basic REPL on Windows persists no history at all, and `python -i`'s C-level loop exposes no Python-level hook for submitted lines. `ShellIntegration/integration.py` now takes over the loop with `code.InteractiveConsole`: `interact()` reads `sys.ps1`/`sys.ps2` dynamically each iteration (the OSC-emitting prompts render unchanged), and every submitted line passes through `push()`, which appends to the history file. Two fixes the takeover needed: the console runs with `locals=globals()` — otherwise lines typed after a tempfile exec couldn't see `_splashshell_exec_file` — and shutdown hard-exits via `os._exit(0)`, because the C-level loop swallows `SystemExit` and renders a duplicate prompt after falling through.
+- Adapter registry versions for `node`/`python` bumped to 0.2.0 with descriptions covering the history behavior; `bun.yaml` + `integration-bun.js` registered as embedded resources in the csproj.
+
 ## [0.15.1] - 2026-12-05
 
 ### Added

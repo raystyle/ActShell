@@ -6,6 +6,9 @@
 
 **A REPL-sharing MCP server for AI that actually holds a session.** Shell, Python, Node, a language debugger — whatever you'd open a REPL window for, splashshell keeps it live between tool calls. Load `Import-Module Az` once and let AI run 50 follow-up cmdlets in milliseconds each; drop into `pdb` once and let AI step, inspect, and fix without restarting the process. Watch every command happen in a real terminal window — the same one you can type into yourself.
 
+> [!NOTE]
+> **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell), version line `0.15.1-ray.1`. Adds a **bun adapter** and **persisted REPL history** for node/python/bun. Source-built binary distribution only — see [Build from source](#build-from-source). The Install section below describes upstream's npm distribution.
+
 ## Install
 
 No runtime prerequisite — splashshell ships as a self-contained NativeAOT binary (~15–17 MB) for Windows x64, Linux x64 and macOS arm64. `npx` fetches it on first run.
@@ -107,7 +110,7 @@ splashshell opens a **real, visible terminal window**. You see every AI command 
 | Tool | Description |
 |------|-------------|
 | `list_shells` | Enumerate every adapter this splashshell build accepts as the `shell` argument — shells, REPLs, and debuggers. Each entry reports name, aliases, description, family (`shell` / `repl` / `debugger`), source (embedded vs. external YAML from `~/.splashshell/adapters`), and the resolved absolute executable path `start_console` would launch (or a `not found in PATH` note). Also surfaces startup load issues (parse errors, collisions, overrides) so an adapter YAML that silently failed to register is discoverable at runtime. Use before `start_console` to check what is actually available, or when diagnosing why an expected shell name is unrecognized. |
-| `start_console` | Open a visible terminal window. Pick any adapter — shells (bash, pwsh, zsh, cmd), REPLs (python, node, racket, ccl, abcl, sbcl, bb, fsi, jshell, groovysh, lua, deno, sqlite3), or debuggers (perldb, jdb, pdb). Optional `cwd`, `banner`, and `reason` parameters. Reuses an existing standby of the same adapter unless `reason` is provided. |
+| `start_console` | Open a visible terminal window. Pick any adapter — shells (bash, pwsh, zsh, cmd), REPLs (python, node, bun, racket, ccl, abcl, sbcl, bb, fsi, jshell, groovysh, lua, deno, sqlite3), or debuggers (perldb, jdb, pdb). Optional `cwd`, `banner`, and `reason` parameters. Reuses an existing standby of the same adapter unless `reason` is provided. |
 | `execute_command` | Run a pipeline. Optionally specify `shell` to target a specific shell type — finds an existing console of that shell, or auto-starts one. Times out cleanly with output cached for `wait_for_completion`. On timeout, includes a `partialOutput` snapshot so the AI can diagnose stuck commands immediately. |
 | `wait_for_completion` | Block until busy consoles finish and retrieve cached output (use after a command times out). |
 | `peek_console` | Read-only snapshot of what a console is currently displaying. On Windows, reads the console screen buffer directly (exact match with the visible terminal). On Linux/macOS, uses a built-in VT terminal interpreter as fallback. Specify a console by display name, PID, or adapter name (when only one console runs it), or omit to peek at the active console. Reports busy/idle state, running command, and elapsed time. |
@@ -125,15 +128,17 @@ Claude Code–compatible file primitives (`read_file`, `write_file`, `edit_file`
 
 ## Adapters
 
-splashshell ships **20 adapters** — 4 shells, 13 language REPLs, 3 debuggers — all defined declaratively in YAML and driven by a shared worker runtime. Start any of them with `start_console shell=<name>`, and the same OSC 633 command-lifecycle tracking, session persistence, cache-on-timeout, and auto-routing apply unchanged.
+splashshell ships **21 adapters** — 4 shells, 14 language REPLs, 3 debuggers — all defined declaratively in YAML and driven by a shared worker runtime. Start any of them with `start_console shell=<name>`, and the same OSC 633 command-lifecycle tracking, session persistence, cache-on-timeout, and auto-routing apply unchanged.
 
 **Shells (4)** — pwsh / powershell, bash, zsh, cmd
 
-**REPLs (13)**
-- **Languages**: Python, Node.js, Deno (TypeScript), Lua
+**REPLs (14)**
+- **Languages**: Python, Node.js, Bun (TypeScript), Deno (TypeScript), Lua
 - **Lisp**: Racket, CCL / ABCL / SBCL (Common Lisp), Babashka (`bb`, Clojure)
 - **JVM**: jshell (Java), groovysh (Apache Groovy)
 - **Other**: F# Interactive (fsi), SQLite3
+
+The **node, python, and bun** REPL adapters persist command history to `~/.node_repl_history`, `~/.python_history`, and `~/.bun_repl_history` respectively, so up-arrow recall survives across sessions — including for PTY-injected AI commands, which the native readline paths never recorded.
 
 **Debuggers (3)** — pdb (Python), perldb (Perl `perl -d`), jdb (Java) — driven via a unified `commands.debugger` vocabulary (step_in / step_over / step_out / continue / print / dump / backtrace / source_list / locals / breakpoint_set / ...) so AI agents drive any debugger with the same operation names, regardless of whether the underlying syntax is `s`, `step`, or otherwise.
 
@@ -208,12 +213,15 @@ graph TB
 ## Build from source
 
 ```bash
-git clone https://github.com/yotsuda/SplashShell.git
+git clone https://github.com/raystyle/SplashShell.git
 cd SplashShell
 dotnet publish -c Release -r win-x64 -o ./dist
 ```
 
 The csproj has `PublishAot=true`, so the published binary is a NativeAOT single-exe with no .NET runtime dependency. The binary is `./dist/splashshell.exe` (~15 MB) — use the absolute path instead of the `npx` command in your MCP config.
+
+> [!NOTE]
+> This is the **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell). Fork releases carry a `-ray.N` version suffix and are distributed as **source-built binaries only** — run `dotnet publish` (or `Build.ps1`, which also handles the `vswhere` PATH quirk NativeAOT linking needs on Windows) and point your MCP config at the produced `splashshell.exe`. The npm distribution line is upstream's; this fork publishes no npm packages and pushes no `v*` tags, so `npm/` and `.github/workflows/release.yml` keep their upstream shape to stay merge-clean. Fork-only changes are recorded in [CHANGELOG.md](CHANGELOG.md) under the `-ray.N` entries.
 
 ## Platform support
 
