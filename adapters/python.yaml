@@ -1,12 +1,17 @@
 schema: 1
 name: python
-version: 0.1.0
+version: 0.2.0
 description: >
   CPython 3 interactive REPL with OSC 633 shell-integration-style command
   tracking. Emits OSC D / P / A from a sys.ps1 subclass whose __str__ is
   re-evaluated by Python on every prompt render, which gives splashshell the
   same command-boundary observability it has for pwsh/bash/zsh without
-  needing the regex-based escape hatch.
+  needing the regex-based escape hatch. The integration script also takes
+  over the interactive loop with code.InteractiveConsole (sys.ps1 renders
+  unchanged) so every submitted line passes through push(), which appends
+  it to ~/.python_history — CPython's basic REPL on Windows persists no
+  history at all, so this gives up-arrow recall a durable cross-session
+  record.
 homepage: https://github.com/yotsuda/SplashShell
 license: MIT
 family: repl

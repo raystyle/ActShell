@@ -5,7 +5,7 @@
 #   >>> user types something → Enter →
 #   Python reads + compiles + execs the statement →
 #   output is written to stdout →
-#   Python re-renders the prompt by calling str(sys.ps1) →
+#   the prompt re-renders by calling str(sys.ps1) →
 #   our __str__ returns "OSC D;0  OSC P;Cwd=...  OSC A  >>> " →
 #   splashshell's OscParser sees the markers and resolves the command.
 #
@@ -18,9 +18,24 @@
 # Exit codes: Python REPL has no per-expression exit code, so OSC D
 # always carries 0. Exceptions print a traceback to stderr but the
 # prompt still comes back, which is how splashshell detects completion.
+#
+# Command history: the C-level interactive loop (plain `python -i`)
+# exposes no Python-level hook for submitted lines — audit "compile"
+# events fire with src=None from the C loop, sys.stdin wrappers are
+# bypassed, and linecache is not populated. So this script ends by
+# taking over the loop with code.InteractiveConsole: interact() reads
+# sys.ps1 / sys.ps2 dynamically at each iteration (so the OSC-emitting
+# prompts render unchanged), and every submitted line passes through
+# push() where we append it to ~/.python_history — CPython's basic REPL
+# on Windows persists no history at all, so this gives up-arrow recall
+# a durable cross-session record. The takeover must hard-exit the
+# process when its loop ends (EOF / exit()) because `python -i`'s own
+# C-level loop would otherwise render a duplicate prompt after falling
+# through.
 
 import sys
 import os
+import code as _code
 
 _SP_ESC = "\x1b"
 _SP_BEL = "\x07"
@@ -76,6 +91,31 @@ sys.ps1 = _SplashShellPS1()
 sys.ps2 = _SplashShellPS2()
 
 
+# --- command history persistence ---
+
+_sp_history_path = os.path.join(os.path.expanduser("~"), ".python_history")
+
+def _sp_append_history(entry):
+    entry = entry.rstrip("\r\n")
+    if not entry:
+        return
+    # The tempfile invocation line is plumbing, not history — the body
+    # is recorded by _splashshell_exec_file below.
+    if entry.startswith("_splashshell_exec_file("):
+        return
+    try:
+        with open(_sp_history_path, "a", encoding="utf-8") as f:
+            f.write(entry + "\n")
+    except OSError:
+        pass
+
+
+class _SplashShellConsole(_code.InteractiveConsole):
+    def push(self, line):
+        _sp_append_history(line)
+        return super().push(line)
+
+
 def _splashshell_exec_file(path):
     """Exec a splashshell-written tempfile in the REPL's __main__ scope, then
     delete it. Used by splashshell's multi-line command delivery path:
@@ -84,12 +124,14 @@ def _splashshell_exec_file(path):
     writes the whole block to a tempfile and sends
     _splashshell_exec_file(r"...") as a single-line call. Definitions leak
     into the REPL namespace because we pass globals() as the exec
-    namespace — same as if the user had typed them directly.
+    namespace — same as if the user had typed them directly. The body is
+    appended to history here (one entry per block).
     """
     import os as _os
     try:
         with open(path, "rb") as f:
-            src = f.read()
+            src = f.read().decode("utf-8", "replace")
+        _sp_append_history(src)
         code = compile(src, path, "exec")
         exec(code, globals())
     finally:
@@ -107,3 +149,19 @@ try:
     os.unlink(__file__)
 except Exception:
     pass
+
+# Take over the interactive loop. globals() is __main__'s dict — the same
+# namespace the C loop would evaluate user lines in — so state persists
+# exactly as with a plain `python -i`. locals=globals() keeps the takeover
+# loop evaluating user lines in __main__'s namespace — the same namespace
+# _splashshell_exec_file and everything defined in this script live in;
+# with locals=None the console gets its own dict and the tempfile
+# invocation line can't see the helper. SystemExit from exit() escapes
+# interact(); the C-level loop of `python -i` swallows SystemExit, so
+# hard-exit here instead of falling through to a duplicate prompt.
+_sp_console = _SplashShellConsole(locals=globals())
+try:
+    _sp_console.interact(banner="", exitmsg="")
+except SystemExit:
+    pass
+os._exit(0)

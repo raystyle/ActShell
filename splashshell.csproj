@@ -42,6 +42,7 @@
     <EmbeddedResource Include="ShellIntegration\integration.abcl.lisp" />
     <EmbeddedResource Include="ShellIntegration\integration.sbcl.lisp" />
     <EmbeddedResource Include="ShellIntegration\integration.fsx" />
+    <EmbeddedResource Include="ShellIntegration\integration-bun.js" />
     <EmbeddedResource Include="adapters\pwsh.yaml" />
     <EmbeddedResource Include="adapters\bash.yaml" />
     <EmbeddedResource Include="adapters\zsh.yaml" />
@@ -62,6 +63,7 @@
     <EmbeddedResource Include="adapters\lua.yaml" />
     <EmbeddedResource Include="adapters\deno.yaml" />
     <EmbeddedResource Include="adapters\bb.yaml" />
+    <EmbeddedResource Include="adapters\bun.yaml" />
   </ItemGroup>
 
 </Project>
