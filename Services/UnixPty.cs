@@ -142,6 +142,10 @@ public static class UnixPty
 
     [DllImport("libc", SetLastError = true)]
     private static extern int posix_spawnattr_setflags(IntPtr attr, short flags);
+    [DllImport("libc", EntryPoint = "posix_spawnattr_setsigdefault", SetLastError = true)]
+    private static extern int posix_spawnattr_setsigdefault(IntPtr attr, byte[] sigset);
+    [DllImport("libc", EntryPoint = "posix_spawnattr_setsigmask", SetLastError = true)]
+    private static extern int posix_spawnattr_setsigmask(IntPtr attr, byte[] sigset);
 
     // UnmanagedType.LPArray does not append a NULL terminator, so argv /
     // envp must be constructed with an explicit trailing null element
@@ -383,18 +387,40 @@ public static class UnixPty
             // attaches the slave as the new controlling terminal (the
             // standard POSIX behaviour for a session leader that opens
             // a TTY).
-            // macOS CLOEXEC strategy: posix_openpt there rejects
-            // O_CLOEXEC in oflag, and P/Invoking the variadic fcntl breaks
-            // NativeAOT (InvalidProgramException). macOS instead offers
-            // POSIX_SPAWN_CLOEXEC_DEFAULT: every inherited fd is closed on
-            // exec unless a file_actions entry opens it explicitly — the
-            // addopen for the slave below is exactly such an entry, so
-            // the slave survives while the leaked master is closed.
-            short spawnFlags = POSIX_SPAWN_SETSID;
-            if (!OperatingSystem.IsLinux())
-                spawnFlags |= 0x4000; // POSIX_SPAWN_CLOEXEC_DEFAULT (macOS)
+            // Signal-surface reset, after iTerm2's iTermSpawn
+            // (sources/System/iTermPosixTTYReplacements.c): the worker runs
+            // threads with installed handlers (pipes, PTY reader), and a
+            // child inheriting those dispositions gets a tty that
+            // misbehaves in ways the parent cannot reproduce — iTerm's
+            // author documents the same "messed up tty" class without
+            // SETSIGDEF/SETSIGMASK. Setsigdefault with an all-member set
+            // (minus SIGKILL/SIGSTOP, which cannot be set) resets every
+            // disposition to SIG_DFL; setsigmask with an empty set starts
+            // the child fully unblocked.
+            // POSIX_SPAWN_* values differ per platform — Linux
+            // (spawn.h): SETSIGDEF=0x04, SETSIGMASK=0x08, SETSID=0x80;
+            // macOS: SETSIGDEF=0x0400, SETSIGMASK=0x0800, SETSID=0x0400,
+            // CLOEXEC_DEFAULT=0x4000. Branch explicitly rather than
+            // assuming one vendor's constants.
+            short spawnFlags;
+            if (OperatingSystem.IsLinux())
+                spawnFlags = (short)(POSIX_SPAWN_SETSID | 0x04 | 0x08);
+            else
+                spawnFlags = (short)(POSIX_SPAWN_SETSID | 0x0400 | 0x0800 | 0x4000);
             if (posix_spawnattr_setflags(attr, spawnFlags) != 0)
                 throw new InvalidOperationException($"posix_spawnattr_setflags failed: errno={Marshal.GetLastPInvokeError()}");
+            // sigset_t: 128 bytes on Linux (1024 signals, one bit each,
+            // little-endian words). All-ones = every signal in the set;
+            // clear bit (signum-1) for SIGKILL(9)/SIGSTOP(19) which the
+            // kernel refuses in sigsets.
+            var allSignals = new byte[128];
+            Array.Fill(allSignals, (byte)0xFF);
+            allSignals[(9 - 1) / 8] &= (byte)(0xFF & ~(1 << ((9 - 1) % 8)));
+            allSignals[(19 - 1) / 8] &= (byte)(0xFF & ~(1 << ((19 - 1) % 8)));
+            if (posix_spawnattr_setsigdefault(attr, allSignals) != 0)
+                throw new InvalidOperationException($"setsigdefault failed: errno={Marshal.GetLastPInvokeError()}");
+            if (posix_spawnattr_setsigmask(attr, new byte[128]) != 0)
+                throw new InvalidOperationException($"setsigmask failed: errno={Marshal.GetLastPInvokeError()}");
 
             // Open the slave on fd 3 first, then dup2 it onto 0/1/2 and
             // close 3. Going through an explicit fd instead of addopen-
