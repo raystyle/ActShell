@@ -92,6 +92,16 @@ public class ProcessLauncher
         if (noUserInput)
             args += " --no-user-input";
 
+        // Propagate a custom external adapter directory to the worker. The
+        // worker's environment comes from the user token (clean env), not the
+        // proxy's process env, so a SPLASHSHELL_ADAPTERS_DIR that only exists
+        // on the proxy (e.g. set via the MCP client's env block) would not
+        // reach the worker — and the two would resolve different adapter
+        // sets for the same shell name. Passing the resolved directory as an
+        // explicit argument pins both sides to the same set.
+        if (Adapters.AdapterRegistry.HasCustomExternalDirectory)
+            args += $" --adapters-dir \"{Adapters.AdapterRegistry.ExternalDirectory}\"";
+
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             // Hide the console window entirely for test workers. Normal

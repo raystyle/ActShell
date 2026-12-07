@@ -45,15 +45,42 @@ public sealed class AdapterRegistry
     }
 
     /// <summary>
-    /// Default external adapter directory: ~/.splashshell/adapters. User-dropped
-    /// YAMLs here override embedded adapters of the same name, so a user
-    /// iterating on a local adapter doesn't need to rebuild splashshell.
+    /// External adapter directory actually used for loading: an explicit
+    /// --adapters-dir argument (set by the proxy when spawning workers, see
+    /// ProcessLauncher) &gt; the SPLASHSHELL_ADAPTERS_DIR environment variable
+    /// &gt; the default ~/.splashshell/adapters. User-dropped YAMLs here
+    /// override embedded adapters of the same name, so a user iterating on a
+    /// local adapter doesn't need to rebuild splashshell.
+    /// </summary>
+    public static string ExternalDirectory =>
+        _externalDirectoryOverride
+        ?? Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR")
+        ?? DefaultExternalDirectory;
+
+    private static string? _externalDirectoryOverride;
+
+    /// <summary>True when the external directory was customized via env var or argument.</summary>
+    public static bool HasCustomExternalDirectory =>
+        _externalDirectoryOverride != null
+        || Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR") is not null;
+
+    /// <summary>
+    /// Default external adapter directory: ~/.splashshell/adapters.
     /// </summary>
     public static string DefaultExternalDirectory =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".splashshell",
             "adapters");
+
+    /// <summary>
+    /// Set by Program.Main when the process was started with an explicit
+    /// --adapters-dir argument. Takes precedence over the environment
+    /// variable so the proxy's workers resolve exactly the directory the
+    /// proxy resolved, regardless of whose environment they inherit.
+    /// </summary>
+    public static void SetExternalDirectoryOverride(string directory)
+        => _externalDirectoryOverride = directory;
 
     /// <summary>
     /// Load all adapters shipped with the splashshell binary. Parse errors for
@@ -73,7 +100,7 @@ public sealed class AdapterRegistry
     public static (AdapterRegistry Registry, LoadReport Report) LoadDefault()
     {
         var embedded = AdapterLoader.LoadEmbedded();
-        var external = AdapterLoader.LoadFromDirectory(DefaultExternalDirectory);
+        var external = AdapterLoader.LoadFromDirectory(ExternalDirectory);
         return LoadFrom(embedded, external);
     }
 

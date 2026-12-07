@@ -1,6 +1,6 @@
 schema: 1
 name: python
-version: 0.2.0
+version: 0.3.0
 description: >
   CPython 3 interactive REPL with OSC 633 shell-integration-style command
   tracking. Emits OSC D / P / A from a sys.ps1 subclass whose __str__ is
@@ -11,7 +11,11 @@ description: >
   unchanged) so every submitted line passes through push(), which appends
   it to ~/.python_history — CPython's basic REPL on Windows persists no
   history at all, so this gives up-arrow recall a durable cross-session
-  record.
+  record. Modules named in the SPLASHSHELL_PRELOAD environment variable
+  (comma-separated "module [as alias]") are imported into the session
+  namespace before the first prompt — configure it via this adapter's
+  process.env block in an external override YAML, e.g.
+  ~/.splashshell/adapters/python.yaml.
 homepage: https://github.com/yotsuda/SplashShell
 license: MIT
 family: repl

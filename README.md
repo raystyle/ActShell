@@ -172,6 +172,26 @@ splashshell 内置 **21 个适配器**——4 个 shell、14 个语言 REPL、3 
 
 适配器框架见 [adapters/SCHEMA.md](adapters/SCHEMA.md)。自定义适配器可放进 `~/.splashshell/adapters/*.yaml`,但 schema 仍在向 v1 冻结迭代,目前更稳的做法是把新增上游化。
 
+### 用户自定义适配器目录
+
+外部适配器目录默认是 `~/.splashshell/adapters/`(Windows 上 `%USERPROFILE%\.splashshell\adapters`),同名 YAML 覆盖内嵌适配器,无需重新构建。可整体改指到别的目录,两选一:
+
+- 环境变量 `SPLASHSHELL_ADAPTERS_DIR`(proxy 启动前设置;proxy 会把解析到的目录显式传给 worker 控制台,两边始终一致)
+- CLI 参数 `--adapters-dir <path>`(单次运行,适合测试:`splashshell --list-adapters --adapters-dir <path>`)
+
+优先级:`--adapters-dir` > `SPLASHSHELL_ADAPTERS_DIR` > 默认目录。
+
+**python 预加载示例**——外部覆盖 YAML 里给 `process.env` 加一条 `SPLASHSHELL_PRELOAD`,集成脚本会在首个提示符前把列出的模块导入会话命名空间(逗号分隔,`module [as alias]` 形式):
+
+```yaml
+process:
+  inherit_environment: true
+  env:
+    SPLASHSHELL_PRELOAD: "polars as pl, pandas as pd"
+```
+
+预载失败(模块未装)只打一条 stderr 提示,REPL 照常启动。改预载列表 = 改这一行 YAML,不碰集成脚本、不重编译。
+
 ## 多 shell 行为
 
 每台控制台各自跟踪自己的 cwd。活动控制台忙时,AI 自动路由到同 shell 家族的兄弟控制台——起在源控制台的 cwd 上——下一条命令立刻执行。终端里手动 `cd` 会被检测到,AI 在错误的位置跑错误命令之前会先收到警告。

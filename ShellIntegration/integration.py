@@ -150,6 +150,25 @@ try:
 except Exception:
     pass
 
+# Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+# variable (set via the adapter YAML's process.env block — no script
+# edit needed to change what gets preloaded). Format: comma-separated
+# "module [as alias]" entries, e.g. "polars as pl, pandas as pd".
+# Best-effort: a module that isn't installed prints a stderr note and
+# the REPL comes up with the rest of the list loaded.
+_preload_raw = os.environ.get("SPLASHSHELL_PRELOAD", "")
+for _spec in (_s.strip() for _s in _preload_raw.split(",")):
+    if not _spec:
+        continue
+    if " as " in _spec:
+        _mod_name, _alias = (p.strip() for p in _spec.split(" as ", 1))
+    else:
+        _mod_name, _alias = _spec, _spec
+    try:
+        globals()[_alias] = __import__(_mod_name)
+    except Exception as _e:  # noqa: BLE001 (preload must never kill the REPL)
+        print(f"[splashshell] preload skipped: {_spec}: {_e}", file=sys.stderr)
+
 # Take over the interactive loop. globals() is __main__'s dict — the same
 # namespace the C loop would evaluate user lines in — so state persists
 # exactly as with a plain `python -i`. locals=globals() keeps the takeover

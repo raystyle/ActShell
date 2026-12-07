@@ -36,6 +36,17 @@ public class Program
         // carries its own tables, so this works under InvariantGlobalization + AOT.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
+        // --adapters-dir: override the external adapter directory for this
+        // process (precedence over SPLASHSHELL_ADAPTERS_DIR). The proxy sets
+        // this when spawning workers so both sides resolve the same
+        // directory; a bare CLI invocation uses it to test a custom
+        // adapter set: splashshell --list-adapters --adapters-dir <path>.
+        int adaptersDirIdx = Array.IndexOf(args, "--adapters-dir");
+        if (adaptersDirIdx >= 0 && adaptersDirIdx + 1 < args.Length)
+        {
+            AdapterRegistry.SetExternalDirectoryOverride(args[adaptersDirIdx + 1]);
+        }
+
         // Load adapter registry once at startup. Shared across proxy and
         // worker processes: both call Program.Main, so SetDefault runs in
         // both modes and ConsoleWorker / ConsoleManager can read the
@@ -253,6 +264,8 @@ public class Program
         writer.WriteLine("  --probe-adapters     run each adapter's probe.eval health check");
         writer.WriteLine("  --spill-tests        run the Windows-only spill integration suite");
         writer.WriteLine("  --list-adapters      print loaded adapter registry and exit");
+        writer.WriteLine("  --adapters-dir <path>  load external adapters from <path> instead of");
+        writer.WriteLine("                       ~/.splashshell/adapters (or $SPLASHSHELL_ADAPTERS_DIR)");
         writer.WriteLine("  --version, -v        print version and exit");
         writer.WriteLine("  --help, -h           print this usage and exit");
     }
