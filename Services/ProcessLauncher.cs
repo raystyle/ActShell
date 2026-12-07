@@ -116,8 +116,48 @@ public class ProcessLauncher
         }
         else
         {
+            // Test workers (noUserInput) skip the visible-terminal layer
+            // entirely: run the worker as a plain detached child process.
+            // --adapter-tests / --probe-adapters on Unix then work without
+            // any terminal emulator, X display, or GUI session — which is
+            // the exact environment a CI box or SSH headless run has. The
+            // worker's own ConPTY-equivalent (UnixPty forkpty) still hosts
+            // the shell; only the human-visible window is gone. Same
+            // rationale as the Windows hideWindow branch above: no human
+            // is in the loop, so no window to show.
+            if (noUserInput)
+                return LaunchHeadlessUnix(exePath, args, cwd);
             return LaunchConsoleWorkerUnix(exePath, proxyPid, agentId, shell, cwd);
         }
+    }
+
+    /// <summary>
+    /// Detached, windowless worker launch for Unix test paths. The
+    /// handshake-PID-file indirection of the terminal-emulator path exists
+    /// to recover the worker PID from the emulator's PID; bash -c exec
+    /// reports the real PID directly. stdout/stderr go to /dev/null
+    /// (tests talk to the named pipe, not the console) and the child is
+    /// fully detached so the test runner's lifecycle never reaps it
+    /// mid-test.
+    /// </summary>
+    [UnsupportedOSPlatform("windows")]
+    private static int LaunchHeadlessUnix(string exePath, string args, string cwd)
+    {
+        var cmdLine = $"exec \"{exePath}\" {args} </dev/null >/dev/null 2>&1";
+        var bashPsi = new ProcessStartInfo
+        {
+            FileName = "/bin/bash",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = cwd,
+        };
+        bashPsi.ArgumentList.Add("-c");
+        bashPsi.ArgumentList.Add(cmdLine);
+
+        var proc = Process.Start(bashPsi)
+            ?? throw new InvalidOperationException("Failed to start headless worker");
+        // bash execs into splashshell, so proc.Id stays the worker PID.
+        return proc.Id;
     }
 
     /// <summary>

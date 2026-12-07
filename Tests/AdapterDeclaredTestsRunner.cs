@@ -49,12 +49,6 @@ public static class AdapterDeclaredTestsRunner
     /// </summary>
     public static async Task<int> ProbeAllAsync(AdapterRegistry registry)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            Console.WriteLine("=== Probe Adapters === SKIP (Windows-only worker path)");
-            return 0;
-        }
-
         Console.WriteLine("=== Probe Adapters ===");
 
         var adaptersWithProbe = registry.All
@@ -144,12 +138,6 @@ public static class AdapterDeclaredTestsRunner
 
     public static async Task<int> RunAsync(AdapterRegistry registry, string? onlyName = null)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            Console.WriteLine("=== Adapter-declared Tests === SKIP (Windows-only, same as ConsoleWorkerTests.Run)");
-            return 0;
-        }
-
         Console.WriteLine("=== Adapter-declared Tests ===");
 
         var adaptersWithTests = registry.All
