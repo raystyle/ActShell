@@ -169,7 +169,10 @@ public static class UnixPty
     // for PTY bytes — OSC markers get split between the two readers and the
     // tracker never resolves. Linux exposes O_CLOEXEC through posix_openpt;
     // on macOS the spawn attr below covers it (POSIX_SPAWN_CLOEXEC_DEFAULT).
-    private const int O_CLOEXEC = 0x80000;
+    // The value is platform-private: Linux 0x80000, macOS 0x01000000
+    // (sys/fcntl.h) — passing 0x80000 on macOS silently sets unrelated
+    // flags and the master stays inheritable.
+    private static int O_CLOEXEC => OperatingSystem.IsMacOS() ? 0x01000000 : 0x80000;
     // O_NOCTTY
     private const int O_NOCTTY = 0x100;
 
@@ -397,16 +400,13 @@ public static class UnixPty
             // (minus SIGKILL/SIGSTOP, which cannot be set) resets every
             // disposition to SIG_DFL; setsigmask with an empty set starts
             // the child fully unblocked.
-            // POSIX_SPAWN_* values differ per platform — Linux
-            // (spawn.h): SETSIGDEF=0x04, SETSIGMASK=0x08, SETSID=0x80;
-            // macOS: SETSIGDEF=0x0400, SETSIGMASK=0x0800, SETSID=0x0400,
-            // CLOEXEC_DEFAULT=0x4000. Branch explicitly rather than
-            // assuming one vendor's constants.
-            short spawnFlags;
-            if (OperatingSystem.IsLinux())
-                spawnFlags = (short)(POSIX_SPAWN_SETSID | 0x04 | 0x08);
-            else
-                spawnFlags = (short)(POSIX_SPAWN_SETSID | 0x0400 | 0x0800 | 0x4000);
+            // POSIX_SPAWN_* values: SETSIGDEF=0x04 / SETSIGMASK=0x08
+            // are identical on Linux and macOS (verified against both
+            // vendors' spawn.h); only SETSID (0x80 vs 0x0400) and the
+            // macOS-only CLOEXEC_DEFAULT (0x4000) differ.
+            short spawnFlags = (short)(POSIX_SPAWN_SETSID | 0x04 | 0x08);
+            if (!OperatingSystem.IsLinux())
+                spawnFlags |= (short)0x4000; // POSIX_SPAWN_CLOEXEC_DEFAULT
             if (posix_spawnattr_setflags(attr, spawnFlags) != 0)
                 throw new InvalidOperationException($"posix_spawnattr_setflags failed: errno={Marshal.GetLastPInvokeError()}");
             // sigset_t: 128 bytes on Linux (1024 signals, one bit each,
