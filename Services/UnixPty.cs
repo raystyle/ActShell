@@ -160,6 +160,12 @@ public static class UnixPty
 
     // O_RDWR
     private const int O_RDWR = 2;
+    // CLOEXEC on the master: without it the fd survives posix_spawn (the
+    // file_actions only touch 0-3) and the child competes with the worker
+    // for PTY bytes — OSC markers get split between the two readers and the
+    // tracker never resolves. Linux exposes O_CLOEXEC through posix_openpt;
+    // on macOS the spawn attr below covers it (POSIX_SPAWN_CLOEXEC_DEFAULT).
+    private const int O_CLOEXEC = 0x80000;
     // O_NOCTTY
     private const int O_NOCTTY = 0x100;
 
@@ -294,7 +300,7 @@ public static class UnixPty
     /// </summary>
     public static UnixPtySession Start(string commandLine, string? workingDirectory = null, int cols = 120, int rows = 30, IReadOnlyDictionary<string, string>? envOverrides = null)
     {
-        int masterFd = posix_openpt(O_RDWR | O_NOCTTY);
+        int masterFd = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
         if (masterFd < 0)
             throw new InvalidOperationException($"posix_openpt failed: {Marshal.GetLastPInvokeError()}");
 
@@ -377,7 +383,17 @@ public static class UnixPty
             // attaches the slave as the new controlling terminal (the
             // standard POSIX behaviour for a session leader that opens
             // a TTY).
-            if (posix_spawnattr_setflags(attr, POSIX_SPAWN_SETSID) != 0)
+            // macOS CLOEXEC strategy: posix_openpt there rejects
+            // O_CLOEXEC in oflag, and P/Invoking the variadic fcntl breaks
+            // NativeAOT (InvalidProgramException). macOS instead offers
+            // POSIX_SPAWN_CLOEXEC_DEFAULT: every inherited fd is closed on
+            // exec unless a file_actions entry opens it explicitly — the
+            // addopen for the slave below is exactly such an entry, so
+            // the slave survives while the leaked master is closed.
+            short spawnFlags = POSIX_SPAWN_SETSID;
+            if (!OperatingSystem.IsLinux())
+                spawnFlags |= 0x4000; // POSIX_SPAWN_CLOEXEC_DEFAULT (macOS)
+            if (posix_spawnattr_setflags(attr, spawnFlags) != 0)
                 throw new InvalidOperationException($"posix_spawnattr_setflags failed: errno={Marshal.GetLastPInvokeError()}");
 
             // Open the slave on fd 3 first, then dup2 it onto 0/1/2 and
