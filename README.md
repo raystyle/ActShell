@@ -7,14 +7,22 @@
 **A REPL-sharing MCP server for AI that actually holds a session.** Shell, Python, Node, a language debugger — whatever you'd open a REPL window for, splashshell keeps it live between tool calls. Load `Import-Module Az` once and let AI run 50 follow-up cmdlets in milliseconds each; drop into `pdb` once and let AI step, inspect, and fix without restarting the process. Watch every command happen in a real terminal window — the same one you can type into yourself.
 
 > [!NOTE]
-> **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell), version line `0.15.1-ray.1`. Adds a **bun adapter** and **persisted REPL history** for node/python/bun. Source-built binary distribution only — see [Build from source](#build-from-source). The Install section below describes upstream's npm distribution.
+> **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell), version line `0.15.1-ray.1`. Adds a **bun adapter** and **persisted REPL history** for node/python/bun. Source-built binary distribution only — see [Install](#install) below: build the exe, register it directly as an MCP server over stdio.
 
 ## Install
 
-No runtime prerequisite — splashshell ships as a self-contained NativeAOT binary (~15–17 MB) for Windows x64, Linux x64 and macOS arm64. `npx` fetches it on first run.
+No runtime prerequisite — splashshell is a self-contained NativeAOT single exe (~15–17 MB) with zero .NET / node / npm dependencies. Build it, then register the **absolute binary path** as an MCP server; it speaks MCP over stdio directly — no node launcher, no package manager in the chain.
 
 ```bash
-claude mcp add-json splash -s user '{"command":"npx","args":["-y","splashshell@latest"]}'
+git clone https://github.com/raystyle/SplashShell.git
+cd SplashShell
+dotnet publish -c Release -r win-x64 -o ./dist    # or .\Build.ps1 on Windows
+```
+
+**Claude Code** (user scope; JSON backslashes must be escaped):
+
+```bash
+claude mcp add-json splash -s user '{"command":"C:\\path\\to\\SplashShell\\dist\\splashshell.exe"}'
 ```
 
 <details>
@@ -26,14 +34,11 @@ Add to `%APPDATA%\Claude\claude_desktop_config.json`:
 {
   "mcpServers": {
     "splash": {
-      "command": "npx",
-      "args": ["-y", "splashshell@latest"]
+      "command": "C:\\path\\to\\SplashShell\\dist\\splashshell.exe"
     }
   }
 }
 ```
-
-The `@latest` tag is important: without it, npx will happily keep reusing a stale cached copy even after a new version ships.
 
 </details>
 
@@ -41,7 +46,7 @@ The `@latest` tag is important: without it, npx will happily keep reusing a stal
 <summary>OpenCode</summary>
 
 ```bash
-opencode mcp add splash -- npx -y splashshell@latest
+opencode mcp add splash -- C:\path\to\SplashShell\dist\splashshell.exe
 ```
 
 This adds splashshell to the global config, `~/.config/opencode/opencode.jsonc` (`%USERPROFILE%\.config\opencode\opencode.jsonc` on Windows). To use it in one project only, put the same entry in that project's `opencode.json` instead:
@@ -52,7 +57,7 @@ This adds splashshell to the global config, `~/.config/opencode/opencode.jsonc` 
   "mcp": {
     "splash": {
       "type": "local",
-      "command": ["npx", "-y", "splashshell@latest"],
+      "command": ["C:\\path\\to\\SplashShell\\dist\\splashshell.exe"],
       "timeout": 180000
     }
   }
@@ -218,10 +223,10 @@ cd SplashShell
 dotnet publish -c Release -r win-x64 -o ./dist
 ```
 
-The csproj has `PublishAot=true`, so the published binary is a NativeAOT single-exe with no .NET runtime dependency. The binary is `./dist/splashshell.exe` (~15 MB) — use the absolute path instead of the `npx` command in your MCP config.
+The csproj has `PublishAot=true`, so the published binary is a NativeAOT single-exe with no .NET runtime dependency. The binary is `./dist/splashshell.exe` (~15 MB) — point your MCP config at that absolute path, as shown under [Install](#install).
 
 > [!NOTE]
-> This is the **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell). Fork releases carry a `-ray.N` version suffix and are distributed as **source-built binaries only** — run `dotnet publish` (or `Build.ps1`, which also handles the `vswhere` PATH quirk NativeAOT linking needs on Windows) and point your MCP config at the produced `splashshell.exe`. The npm distribution line is upstream's; this fork publishes no npm packages and pushes no `v*` tags, so `npm/` and `.github/workflows/release.yml` keep their upstream shape to stay merge-clean. Fork-only changes are recorded in [CHANGELOG.md](CHANGELOG.md) under the `-ray.N` entries.
+> This is the **raystyle fork** of [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell). Fork releases carry a `-ray.N` version suffix and are distributed as **source-built binaries only** — run `dotnet publish` (or `Build.ps1`, which also handles the `vswhere` PATH quirk NativeAOT linking needs on Windows) and point your MCP config at the produced `splashshell.exe`. Upstream also publishes npm packages (`splashshell` + `@ytsuda/splashshell-{win32-x64,linux-x64,darwin-arm64}`); this fork publishes none and pushes no `v*` tags, so `npm/` and `.github/workflows/release.yml` keep their upstream shape to stay merge-clean. Fork-only changes are recorded in [CHANGELOG.md](CHANGELOG.md) under the `-ray.N` entries.
 
 ## Platform support
 
@@ -254,7 +259,7 @@ against the real interpreter.
 
 ## Migration
 
-Back to `splashshell` at v0.15.0. The project first shipped as `splashshell` on npm for v0.1.0–v0.5.0, was renamed to `@ytsuda/splash` for v0.7.0 and to `@ytsuda/ripple` for v0.8.0–v0.14.1, and returned to its original name because "ripple" was too generic to find and didn't say it is a shell tool. `@ytsuda/ripple` and `@ytsuda/splash` are deprecated; uninstall them and install `splashshell` to keep receiving updates. In your MCP config, replace the `ripple` server entry with the `splash` one shown under [Install](#install), and move any custom adapters from `~/.ripple/adapters` to `~/.splashshell/adapters`. The GitHub repo moved from `yotsuda/ripple` back to `yotsuda/SplashShell`; GitHub redirects old clone URLs automatically.
+Migration from upstream's npm packages, if you used them: the upstream project first shipped as `splashshell` on npm for v0.1.0–v0.5.0, was renamed to `@ytsuda/splash` for v0.7.0 and to `@ytsuda/ripple` for v0.8.0–v0.14.1, then returned to `splashshell` at v0.15.0. This fork doesn't use any of them — build the binary per [Install](#install) and point your MCP config at it (`npm rm -g splashshell` / `@ytsuda/ripple` / `@ytsuda/splash` to clean up). Move any custom adapters from `~/.ripple/adapters` to `~/.splashshell/adapters`; old consoles from renamed builds don't see new ones.
 
 ## License
 
