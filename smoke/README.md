@@ -30,8 +30,19 @@ SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only jshel
 - **NODE_PATH 段是 Windows 路径**(`C:/Users/ray/...`):Unix 机器复制后改成本机的全局 node_modules(node: `npm root -g`;bun: `~/.bun/install/global/node_modules`),或删掉 NODE_PATH 行改为在 REPL 的 cwd 附近装 node_modules。
 - node/bun 的 `require` 不解析全局目录——NODE_PATH 是让全局包可预载的关键;python(pip 用户区)与 pwsh(PSModulePath)原生支持用户级全局,无此差异。
 - bun 预载别名是 `zod as z`(测试引用 `z`);node 的 dayjs 断言匹配 REPL 带引号的回显(`^'2026-12-07'$`)。
-- Pester 6 要求从**已保存文件**跑 Describe(splashshell 的多行 AI 命令走 tempfile/编码 scriptblock,属"未保存"上下文)——smoke 断言的形态就是写真实 .Tests.ps1 再 Invoke-Pester,这正是 AI 实际用 Pester 的形态。
+- Pester 6 要求从**已保存文件**跑 Describe(splashshell 的多行 AI 命令走 tempfile/编码 scriptblock,属"未保存"上下文)——smoke 断言的形态就是写真实 .Tests.ps1 再 Invoke-Pester,这正是 AI 实际用 Pester 的形态。Unix pwsh 无 `$env:TEMP`,断言里用 `[System.IO.Path]::GetTempPath()` 跨平台取临时目录。
 - 基线(2026-12-07,本机 Windows 11):python 8/8、node 7/7、bun 8/8、pwsh 10/10。
+
+## 跨机部署(Unix)实测注记(2026-12-07,lan-ubuntu / lan-mac)
+
+三侧统一的 runtime 标准裁定(harness-plugins 主持,2026-12-07)在 splashshell 部署面的落点:
+
+- **npm 用户级 prefix 采纳**:`~/.npm-global`(`npm config set prefix` + PATH 接线)是 agent 运行基线——无 sudo,`sudo -n` 不可假设;系统 `/usr/lib/node_modules` 只留发行版自带面。Unix 机的 NODE_PATH 指向用户级 prefix 下的 node_modules。
+- **macOS AppleEvent 是硬边界,不是 bug**:SSH 会话无 GUI 会话授权,驱动 Terminal.app 开窗报 -1712(AppleEvent 超时)。splashshell 在 mac 上需要可见控制台时,必须在**桌面登录会话**跑(如 herdr 常驻本地终端 + hc 远控),不假设 SSH 开窗。
+- **dotnet 用户级 tarball 是官方源基准的例外条款**:官方不发布 SDK 的包管理器源(只有 runtime),`~/.dotnet` tarball 即官方形态。
+- **Unix 上 `--adapter-tests` 整体 SKIP**(上游只实现了 Windows worker 路径):Unix 冒烟走 MCP stdio 直连驱动(见本机 smoke-drive 形态),或上游化该 runner 的 Unix 路径。
+- **桌面机的 SSH 会话无 DISPLAY**:`$DISPLAY` 空不代表 headless——显式 `DISPLAY=:0`(或 Xvfb)可让终端模拟器在真实/虚拟 X 会话里开窗。
+- **PEP 668 管制的系统 python**:python 腿用 `uv venv`(用户级、uv 自管解释器)并在外部覆盖 YAML 的 `executable_candidates` 首位注入 venv 解释器绝对路径——适配器不依赖激活态。
 
 ## jshell / ysoserial 防御性测试
 
