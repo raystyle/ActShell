@@ -1,0 +1,193 @@
+schema: 1
+name: bun
+version: 0.2.0
+description: >
+  Bun interactive REPL with OSC 633 shell-integration-style command
+  tracking. Bun implements Node's repl module (node:repl) with the
+  same surface — repl.start(), server.displayPrompt, server.context,
+  server.eval — so the launch convention matches the node adapter:
+  an integration script is passed to plain `bun {tempfile}` which
+  calls repl.start() and monkey-patches displayPrompt to emit OSC
+  bytes before the visible prompt. The integration script also wraps
+  server.eval with a TypeScript retry: input is first evaluated as
+  plain JavaScript (semantics untouched), and only on a SyntaxError is
+  it retried through Bun.Transpiler so TS-only syntax is stripped —
+  end TS bodies in an expression rather than a trailing bare
+  identifier, which the transpiler's dead-code pass drops. Command
+  history is appended to ~/.bun_repl_history on every eval so up-arrow
+  recall survives across sessions. Multi-line commands ride the same
+  tempfile + server.eval path as node so const/let/class scoping
+  matches directly-typed input.
+  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  separated "module [as alias]", configured via the adapter YAML's
+  process.env block): each module is require()d onto the REPL context
+  before the first prompt — bun's require resolves node_modules and
+  transpiles TS-only packages — best-effort per entry.
+homepage: https://bun.sh/
+license: MIT
+family: repl
+aliases:
+  - bunrepl
+  - bun.exe
+
+process:
+  # `bun {tempfile}` runs the integration script which calls
+  # repl.start() and stays interactive until the REPL is exited.
+  # Launching this way (not via `bun repl`) also skips Bun's
+  # "Welcome to Bun" banner — the banner is a `bun repl` CLI
+  # feature, repl.start() starts clean, so no NO_COLOR / banner
+  # suppression is needed for a clean OSC pipeline.
+  executable_candidates:
+    - bun
+    # Official PowerShell installer location (Windows).
+    - '%USERPROFILE%\.bun\bin\bun.exe'
+    # winget user-scope install (Oven-sh.Bun).
+    - '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Oven-sh.Bun_Microsoft.Winget.Source_8wekyb3d8bbwe\bun-windows-x64\bun.exe'
+    - '%LOCALAPPDATA%\Microsoft\WinGet\Links\bun.exe'
+    # Scoop (shim resolves via PATH; app dir listed for completeness).
+    - '%USERPROFILE%\scoop\apps\bun\current\bun.exe'
+    # Linux / macOS.
+    - /usr/local/bin/bun
+    - /usr/bin/bun
+    - /opt/homebrew/bin/bun
+    - '%HOME%/.bun/bin/bun'
+  command_template: '"{shell_path}" {init_invocation}'
+  inherit_environment: true
+  env:
+    SPLASHSHELL_PRELOAD: "zod as z"
+    NODE_PATH: "C:/Users/ray/.bun/install/global/node_modules"
+  encoding: utf-8
+  # Bun's node-compatible REPL reads stdin via its readline port and
+  # treats CR as Enter (same as Node and Python under ConPTY). \n alone
+  # is consumed as whitespace and never submits the line.
+  line_ending: "\r"
+
+ready:
+  wait_for_event: prompt_start
+  timeout_ms: 0
+  settle_before_inject_ms: 0
+  suppress_mirror_during_inject: false
+  kick_enter_after_ready: false
+  delay_after_inject_ms: 0
+
+init:
+  strategy: shell_integration
+  hook_type: prompt_variable        # displayPrompt monkey-patch, same as node
+  delivery: launch_command
+  tempfile:
+    prefix: .splashshell-integration-
+    extension: .js
+  init_invocation_template: '"{tempfile_path}"'
+  script_resource: integration-bun.js
+
+prompt:
+  strategy: shell_integration
+  shell_integration:
+    protocol: osc633
+    markers:
+      prompt_start: "A"
+      command_finished: "D"
+      property_update: "P"
+    property_updates:
+      cwd_key: Cwd
+
+output:
+  post_prompt_settle_ms: 50
+  strip_ansi: false
+  strip_input_echo: true
+  # Bun's REPL has no pre-input hook to fire OSC B/C before user input
+  # is read (same gap as Node), so input echo is stripped
+  # deterministically like cmd / python / node.
+  input_echo_strategy: deterministic_byte_match
+  line_ending: "\n"
+
+input:
+  line_ending: "\r"
+  multiline_detect: none
+  # Multi-line bodies go to a tempfile and are invoked via the async
+  # _splashshell_exec_file helper. The top-level await pauses the REPL on
+  # the returned Promise so server.eval can finish before the tracker
+  # resolves on the next prompt. TypeScript bodies ride the same path:
+  # the patched server.eval retries them through Bun.Transpiler after the
+  # plain-JS eval rejects the type syntax.
+  multiline_delivery: tempfile
+  tempfile:
+    prefix: .splashshell-exec-
+    extension: .js
+    path_template: "{temp_dir}/.splashshell-exec-{pid}-{guid}.js"
+    invocation_template: 'await _splashshell_exec_file(String.raw`{path}`)'
+  chunk_delay_ms: 0
+
+signals:
+  # Bun's REPL runs the event loop and user code on the same thread
+  # (same single-threaded architecture as Node/JSC), so a Ctrl-C
+  # handler cannot fire while a sync JS loop or an unresolved
+  # top-level await blocks the thread. The byte stays declared
+  # because Ctrl-C *does* fire at natural yield points and a second
+  # Ctrl-C exits the REPL — see capabilities.interrupt: false for the
+  # honest story.
+  interrupt: "\x03"
+  eof: "\x04"
+
+lifecycle:
+  ready_timeout_ms: 0
+  shutdown:
+    command: ".exit"
+    grace_ms: 1000
+    force_signal: kill
+
+capabilities:
+  stateful: true
+  # Single-threaded runtime — same limitation as node: the signal
+  # handler is scheduled on the event loop, which is exactly what a
+  # sync loop blocks. Declared false so MCP clients steer AI away
+  # from send_input "\x03" as a runaway-rescue mechanism.
+  interrupt: false
+  meta_commands: true   # bun repl has .help / .copy / .exit / .editor
+  async_output: false
+  exit_code: "unreliable"
+  cwd_tracking: true
+  cwd_format: windows_native
+  job_control: false
+  shell_integration: osc633
+  user_busy_detection: none
+  # process.chdir is a builtin in bun.
+  cd_command: 'process.chdir("{path}")'
+  cd_command_quote: c_style_double_quote
+
+probe:
+  eval: "1 + 1"
+  expect: '^2$'
+
+tests:
+  - name: "smoke: zod parses valid"
+    eval: "z.object({ n: z.number() }).safeParse({ n: 42 }).success"
+    expect: "^true$"
+  - name: "smoke: zod rejects invalid"
+    eval: "z.object({ n: z.number() }).safeParse({ n: 'x' }).success"
+    expect: "^false$"
+  - name: "integer arithmetic"
+    eval: "21 * 2"
+    expect: '^42$'
+
+  - name: "stateful: const persists across commands"
+    setup_sequence:
+      - eval: "const SPLASHSHELL_TEST = 'persist-ok'"
+    eval: "SPLASHSHELL_TEST"
+    expect: 'persist-ok'
+
+  - name: "top-level await resolves"
+    eval: "await Promise.resolve(99)"
+    expect: '^99$'
+
+  - name: "TypeScript annotation transpiles and evaluates"
+    # Trailing bare-identifier completion values are dropped by the
+    # transpiler's dead-code pass on the TS retry path — end the body
+    # in an expression instead.
+    eval: "const x: number = 42; x + 0"
+    expect: '^42$'
+
+  - name: "exception: thrown error reaches the next prompt"
+    eval: "throw new Error('boom')"
+    expect: 'boom'
+    exit_code_is_unreliable: true

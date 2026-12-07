@@ -1,0 +1,166 @@
+﻿schema: 1
+name: node
+version: 0.3.0
+description: >
+  Node.js interactive REPL with OSC 633 shell-integration-style command
+  tracking. Unlike Python, Node has no `-i script.js` flag, so the
+  launch convention is to pass an integration script that calls
+  repl.start() and customises displayPrompt to inject OSC bytes into
+  the prompt string at each command boundary. Multi-line commands are
+  delivered via the same tempfile path Python uses, with a server.eval
+  helper that handles const/let/class scoping correctly.
+  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  separated "module [as alias]", configured via the adapter YAML's
+  process.env block): each module is require()d onto the REPL context
+  before the first prompt, best-effort per entry.
+homepage: https://github.com/yotsuda/SplashShell
+license: MIT
+family: repl
+aliases:
+  - nodejs
+  - node.exe
+
+process:
+  # `node {tempfile}` runs the integration script which calls
+  # repl.start() and stays interactive until the REPL is exited.
+  command_template: '"{shell_path}" {init_invocation}'
+  inherit_environment: true
+  env:
+    SPLASHSHELL_PRELOAD: "lodash as _, dayjs"
+    NODE_PATH: "C:/Users/ray/AppData/Roaming/npm/node_modules"
+    # Quiet Node's experimental warnings so the OSC pipeline stays
+    # clean and splashshell's input-echo stripper doesn't have surprise
+    # diagnostic noise to deal with.
+    NODE_NO_WARNINGS: "1"
+  encoding: utf-8
+  # Node's REPL on Windows reads stdin via readline and treats CR as
+  # Enter (same as Python and unlike bash). \n alone is consumed as
+  # whitespace and never submits the line.
+  line_ending: "\r"
+
+ready:
+  wait_for_event: prompt_start
+  timeout_ms: 0
+  settle_before_inject_ms: 0
+  suppress_mirror_during_inject: false
+  kick_enter_after_ready: false
+  delay_after_inject_ms: 0
+
+init:
+  strategy: shell_integration
+  hook_type: prompt_variable        # displayPrompt + setPrompt swap
+  delivery: launch_command
+  tempfile:
+    prefix: .splashshell-integration-
+    extension: .js
+  init_invocation_template: '"{tempfile_path}"'
+  script_resource: integration.js
+
+prompt:
+  strategy: shell_integration
+  shell_integration:
+    protocol: osc633
+    markers:
+      prompt_start: "A"
+      command_finished: "D"
+      property_update: "P"
+    property_updates:
+      cwd_key: Cwd
+
+output:
+  post_prompt_settle_ms: 50
+  strip_ansi: false
+  strip_input_echo: true
+  # Node's REPL doesn't have a stdlib pre-input hook to fire OSC B/C
+  # before user input is read, so we strip the input echo
+  # deterministically the same way cmd.exe and Python do.
+  input_echo_strategy: deterministic_byte_match
+  line_ending: "\n"
+
+input:
+  line_ending: "\r"
+  multiline_detect: none
+  # Multi-line bodies are written to a .splashshell-exec-*.js tempfile and
+  # invoked via the async _splashshell_exec_file helper. The `await` in the
+  # invocation pauses the REPL on the returned Promise so server.eval
+  # can finish before splashshell's tracker resolves on the next prompt —
+  # without it, the tracker would race the eval callback.
+  multiline_delivery: tempfile
+  tempfile:
+    prefix: .splashshell-exec-
+    extension: .js
+    path_template: "{temp_dir}/.splashshell-exec-{pid}-{guid}.js"
+    invocation_template: 'await _splashshell_exec_file(String.raw`{path}`)'
+  chunk_delay_ms: 0
+
+signals:
+  # Node's REPL runs the event loop and the user-supplied code on the
+  # same thread, so a Ctrl-C signal handler cannot fire while a sync
+  # JS loop (`while (true) { ... }`) or an unresolved top-level
+  # `await` is blocking the thread. Empirical test (2026-04-15):
+  # sending `\x03` to a REPL stuck in either pattern was a no-op.
+  # We keep the byte declared because Ctrl-C *does* work at natural
+  # yield points (between microtasks, during I/O waits, a second
+  # Ctrl-C exits the REPL) — but see `capabilities.interrupt: false`
+  # below for the honest story about whether AI clients can rely on
+  # it to rescue a runaway command.
+  interrupt: "\x03"
+  eof: "\x04"
+
+lifecycle:
+  ready_timeout_ms: 0
+  shutdown:
+    command: ".exit"
+    grace_ms: 1000
+    force_signal: kill
+
+capabilities:
+  stateful: true
+  # Node's single-threaded event loop cannot interrupt a sync JS loop
+  # or a pending top-level await via Ctrl-C — the signal handler is
+  # scheduled on the event loop, which is exactly what's blocked.
+  # Declared false so MCP clients steer AI away from depending on
+  # send_input "\x03" as a rescue mechanism. See signals.interrupt
+  # above for the cases where Ctrl-C *does* fire (async yield points).
+  interrupt: false
+  meta_commands: true   # Node REPL has .help / .editor / .exit / .load
+  async_output: false
+  exit_code: "unreliable"
+  cwd_tracking: true
+  cwd_format: windows_native
+  job_control: false
+  shell_integration: osc633
+  user_busy_detection: none
+  # process.chdir is a builtin, no import needed.
+  cd_command: 'process.chdir("{path}")'
+  cd_command_quote: c_style_double_quote
+
+probe:
+  eval: "1 + 1"
+  expect: '^2$'
+
+tests:
+  - name: "smoke: lodash chain"
+    eval: "_.chain([1,2,3,4,5]).map(x => x*2).sum().value()"
+    expect: "^30$"
+  - name: "smoke: dayjs formats"
+    eval: "dayjs('2026-12-07').format('YYYY-MM-DD')"
+    expect: "^'2026-12-07'$"
+  - name: "integer arithmetic"
+    eval: "21 * 2"
+    expect: '42'
+
+  - name: "stateful: var persists across commands"
+    setup_sequence:
+      - eval: "global.SPLASHSHELL_TEST = 'persist-ok'"
+    eval: "global.SPLASHSHELL_TEST"
+    expect: 'persist-ok'
+
+  - name: "top-level await resolves"
+    eval: "await Promise.resolve(99)"
+    expect: '99'
+
+  - name: "exception: thrown error reaches the next prompt"
+    eval: "throw new Error('boom')"
+    expect: 'boom'
+    exit_code_is_unreliable: true
