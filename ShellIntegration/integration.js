@@ -118,6 +118,32 @@ server.context._splashshell_exec_file = function (p) {
     });
 };
 
+// Command history persistence. Node's readline writes
+// ~/.node_repl_history for hand-typed sessions, but PTY-injected lines
+// from splashshell bypass the readline history append. server.eval sees
+// every line the REPL evaluates, so the patch appends each entry to
+// ~/.node_repl_history as it is evaluated. The tempfile invocation line
+// (await _splashshell_exec_file(...)) is filtered out so the file
+// records what was actually run, not the plumbing. History writes are
+// best-effort — never fail the eval for them.
+const _splashshellHistoryPath = require("os").homedir() + "/.node_repl_history";
+function _splashshellAppendHistory(line) {
+    const entry = line.replace(/[\r\n]+$/, "");
+    if (!entry) return;
+    if (entry.startsWith("await _splashshell_exec_file(")) return;
+    try {
+        fs.appendFileSync(_splashshellHistoryPath, entry + "\n");
+    } catch {
+        // Best-effort — never fail the eval for history persistence.
+    }
+}
+
+const _splashshellOriginalEval = server.eval.bind(server);
+server.eval = function (code, context, filename, callback) {
+    _splashshellAppendHistory(code);
+    _splashshellOriginalEval(code, context, filename, callback);
+};
+
 // Self-delete the integration tempfile. Node has already read this file
 // into memory and compiled it by the time this line executes, so the
 // unlink is safe on Windows (and a no-op if the file is already gone).

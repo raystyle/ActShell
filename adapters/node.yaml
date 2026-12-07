@@ -1,6 +1,6 @@
 ﻿schema: 1
 name: node
-version: 0.1.0
+version: 0.2.0
 description: >
   Node.js interactive REPL with OSC 633 shell-integration-style command
   tracking. Unlike Python, Node has no `-i script.js` flag, so the
