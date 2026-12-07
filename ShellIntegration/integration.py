@@ -59,12 +59,22 @@ class _SplashShellPS1:
     """
 
     def __str__(self):
+        # Same convention as the node adapter: OSC bytes go OUT-OF-BAND via
+        # sys.stdout.write, and the returned prompt string is a clean
+        # ">>> ". On Windows (no GNU readline) the inline form works, but
+        # under Unix readline the ESC byte opening each OSC sequence is
+        # consumed by readline's own escape processing on the raw tty —
+        # the visible payload leaks as literal "]633;P;Cwd=..." and the
+        # worker never sees a legal OSC (it needs the ESC intro to
+        # recognize the sequence). Out-of-band writes bypass readline
+        # entirely, exactly why integration.js writes its OSC before
+        # displayPrompt rather than inside the prompt string.
         global _sp_last_cwd, _sp_first_prompt
-        parts = []
+        osc_parts = []
         if not _sp_first_prompt:
             # A command just finished. Python doesn't surface a useful
             # per-expression exit code here, so emit D;0 unconditionally.
-            parts.append(_sp_osc("D;0"))
+            osc_parts.append(_sp_osc("D;0"))
         _sp_first_prompt = False
 
         try:
@@ -72,12 +82,16 @@ class _SplashShellPS1:
         except OSError:
             cwd = None
         if cwd is not None and cwd != _sp_last_cwd:
-            parts.append(_sp_osc("P;Cwd=" + cwd))
+            osc_parts.append(_sp_osc("P;Cwd=" + cwd))
             _sp_last_cwd = cwd
 
-        parts.append(_sp_osc("A"))
-        parts.append(">>> ")
-        return "".join(parts)
+        osc_parts.append(_sp_osc("A"))
+        try:
+            sys.stdout.write("".join(osc_parts))
+            sys.stdout.flush()
+        except Exception:
+            pass  # best-effort: never fail the prompt for OSC plumbing
+        return ">>> "
 
 
 class _SplashShellPS2:
