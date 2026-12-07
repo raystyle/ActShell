@@ -247,6 +247,105 @@ capabilities:
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
 
+        // --- External directory resolution (SPLASHSHELL_ADAPTERS_DIR /
+        // --adapters-dir): precedence chain mirrors IPython's
+        // --ipython-dir > IPYTHONDIR > ~/.ipython (docs/source/development/config.rst).
+        var savedEnv = Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR");
+        try
+        {
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            AdapterRegistry.SetExternalDirectoryOverride(null);
+            Assert(!AdapterRegistry.HasCustomExternalDirectory,
+                "external dir: default state reports no customization");
+            Assert(AdapterRegistry.ExternalDirectory == AdapterRegistry.DefaultExternalDirectory,
+                "external dir: no env/arg → default ~/.splashshell/adapters");
+
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", Path.Combine(Path.GetTempPath(), "spa-env-test"));
+            Assert(AdapterRegistry.HasCustomExternalDirectory,
+                "external dir: env var set reports customization");
+            Assert(AdapterRegistry.ExternalDirectory == Path.Combine(Path.GetTempPath(), "spa-env-test"),
+                "external dir: env var overrides default");
+
+            AdapterRegistry.SetExternalDirectoryOverride(Path.Combine(Path.GetTempPath(), "spa-arg-test"));
+            Assert(AdapterRegistry.ExternalDirectory == Path.Combine(Path.GetTempPath(), "spa-arg-test"),
+                "external dir: explicit argument wins over env var");
+
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            Assert(AdapterRegistry.HasCustomExternalDirectory,
+                "external dir: argument-only customization is reported");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", savedEnv);
+            AdapterRegistry.SetExternalDirectoryOverride(null);
+        }
+
+        // --- Missing-directory behavior: a *customized* directory that
+        // doesn't exist prints one WARNING (Jupyter #318: silent env-path
+        // fallback is undiscoverable); the default directory missing stays
+        // silent (fresh-install state).
+        var stderrOrig = Console.Error;
+        try
+        {
+            var missingCustom = Path.Combine(Path.GetTempPath(), $"spa-missing-{Guid.NewGuid():N}");
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", missingCustom);
+            var sw = new StringWriter();
+            Console.SetError(sw);
+            var missingResult = AdapterLoader.LoadFromDirectory(AdapterRegistry.ExternalDirectory);
+            Assert(missingResult.Adapters.Count == 0 && missingResult.Errors.Count == 0,
+                "external dir: missing customized dir → empty result, no errors");
+            Assert(sw.ToString().Contains("does not exist"),
+                "external dir: missing customized dir prints a WARNING");
+
+            sw.GetStringBuilder().Clear();
+            AdapterRegistry.SetExternalDirectoryOverride(null);
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            var defaultMissing = Path.Combine(Path.GetTempPath(), $"spa-default-missing-{Guid.NewGuid():N}");
+            var sw2 = new StringWriter();
+            Console.SetError(sw2);
+            AdapterLoader.LoadFromDirectory(defaultMissing);
+            Assert(!sw2.ToString().Contains("WARNING"),
+                "external dir: missing non-customized dir stays silent (fresh install)");
+        }
+        finally
+        {
+            Console.SetError(stderrOrig);
+            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", savedEnv);
+        }
+
+        // --- SPLASHSHELL_PRELOAD mechanism gates: every script-backed
+        // runtime family must keep the env-driven preloader. Content
+        // assertions follow the repo's own precedent for integration
+        // scripts (the pwsh __SplashShellInjected guard above) — they
+        // catch an accidental mechanism removal during refactors; live
+        // behavior is exercised by --adapter-tests + the e2e flow.
+        var py = registry.Find("python");
+        Assert(py?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true,
+            "python: integration script reads SPLASHSHELL_PRELOAD");
+        Assert(py?.IntegrationScript?.Contains("import_module") == true,
+            "python: preloader uses importlib.import_module (dotted submodule binding)");
+
+        foreach (var name in new[] { "node", "bun" })
+        {
+            var js = registry.Find(name);
+            Assert(js?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true,
+                $"{name}: integration script reads SPLASHSHELL_PRELOAD");
+            Assert(js?.IntegrationScript?.Contains("server.context[") == true,
+                $"{name}: preloader binds onto server.context (REPL resolution surface)");
+        }
+
+        var pwshPreload = pwsh?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true
+            && pwsh?.IntegrationScript?.Contains("Import-Module") == true;
+        Assert(pwshPreload == true,
+            "pwsh: integration script preloads via SPLASHSHELL_PRELOAD + Import-Module");
+
+        // Config surface: the embedded python adapter carries its env block
+        // (PYTHON_BASIC_REPL & co.) through to the model — the same
+        // process.env channel users set SPLASHSHELL_PRELOAD through in an
+        // external override.
+        Assert(py?.Process.Env != null && py.Process.Env.ContainsKey("PYTHON_BASIC_REPL"),
+            "python: process.env block round-trips into the model (preload config channel)");
+
         Console.WriteLine($"\n{pass} passed, {fail} failed");
         if (fail > 0) Environment.Exit(1);
     }
