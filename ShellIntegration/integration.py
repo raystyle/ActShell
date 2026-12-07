@@ -36,6 +36,7 @@
 import sys
 import os
 import code as _code
+from importlib import import_module as _import_module
 
 _SP_ESC = "\x1b"
 _SP_BEL = "\x07"
@@ -165,7 +166,10 @@ for _spec in (_s.strip() for _s in _preload_raw.split(",")):
     else:
         _mod_name, _alias = _spec, _spec
     try:
-        globals()[_alias] = __import__(_mod_name)
+        # import_module, not __import__: __import__("a.b") returns the
+        # top-level package "a", so "scipy.stats as st" would bind the
+        # wrong object.
+        globals()[_alias] = _import_module(_mod_name)
     except Exception as _e:  # noqa: BLE001 (preload must never kill the REPL)
         print(f"[splashshell] preload skipped: {_spec}: {_e}", file=sys.stderr)
 

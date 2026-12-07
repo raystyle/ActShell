@@ -1,7 +1,13 @@
 schema: 1
 name: pwsh
-version: 1.0.0
-description: PowerShell 7+ (and Windows PowerShell 5.1 via `powershell` alias)
+version: 1.1.0
+description: >
+  PowerShell 7+ (and Windows PowerShell 5.1 via `powershell` alias).
+  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  separated "module [as alias]", configured via the adapter YAML's
+  process.env block): each module is Import-Module'd into the session
+  before the first prompt — preloading Az.* module groups here means the
+  first AI cmdlet skips the 30–70s cold import — best-effort per entry.
 homepage: https://github.com/PowerShell/PowerShell
 license: MIT
 family: shell

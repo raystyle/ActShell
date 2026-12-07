@@ -412,3 +412,32 @@ if (Get-Module PSReadLine) {
         }
     } catch { }
 }
+
+# Generic preloader driven by the SPLASHSHELL_PRELOAD environment variable
+# (set via the adapter YAML's process.env block — same convention as the
+# node / bun / python integration scripts). Format: comma-separated
+# "module [as alias]" entries, e.g. "Az.Compute, PnP.PowerShell as PnP".
+# Import-Module runs in the session's global scope so the imported cmdlets
+# land in the same session AI commands run in. Best-effort per entry — a
+# module that fails to import prints a note and the rest of the list still
+# loads (30–70s cold imports for big module groups still apply; preload
+# them here so the first AI command skips the wait).
+if ($env:SPLASHSHELL_PRELOAD) {
+    foreach ($spec in ($env:SPLASHSHELL_PRELOAD -split ',')) {
+        $name = $spec.Trim()
+        if (-not $name) { continue }
+        $alias = $null
+        if ($name -match '^(.*?)\s+as\s+(\S+)$') {
+            $name = $Matches[1].Trim()
+            $alias = $Matches[2]
+        }
+        try {
+            Import-Module $name -ErrorAction Stop
+            if ($alias) {
+                Set-Alias -Name $alias -Value (Get-Command -Module $name | Select-Object -First 1) -Scope Global -ErrorAction SilentlyContinue
+            }
+        } catch {
+            Write-Host "[splashshell] preload skipped: $name : $($_.Exception.Message)"
+        }
+    }
+}

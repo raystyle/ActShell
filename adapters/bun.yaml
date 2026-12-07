@@ -1,6 +1,6 @@
 schema: 1
 name: bun
-version: 0.1.0
+version: 0.2.0
 description: >
   Bun interactive REPL with OSC 633 shell-integration-style command
   tracking. Bun implements Node's repl module (node:repl) with the
@@ -18,6 +18,11 @@ description: >
   recall survives across sessions. Multi-line commands ride the same
   tempfile + server.eval path as node so const/let/class scoping
   matches directly-typed input.
+  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  separated "module [as alias]", configured via the adapter YAML's
+  process.env block): each module is require()d onto the REPL context
+  before the first prompt — bun's require resolves node_modules and
+  transpiles TS-only packages — best-effort per entry.
 homepage: https://bun.sh/
 license: MIT
 family: repl

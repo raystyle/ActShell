@@ -117,7 +117,17 @@ public static class AdapterLoader
         var errors = new List<ParseError>();
 
         if (!Directory.Exists(directory))
+        {
+            // Only a *customized* missing directory gets a note — the default
+            // ~/.splashshell/adapters not existing is the normal fresh-install
+            // state. Jupyter's equivalent lesson (#318): an env-var override
+            // that silently falls back is undiscoverable; one stderr line
+            // makes the misconfiguration visible to whoever set the variable.
+            if (AdapterRegistry.HasCustomExternalDirectory)
+                Console.Error.WriteLine(
+                    $"[splashshell adapters WARNING] external adapter directory '{directory}' does not exist; using embedded adapters only");
             return new LoadResult(adapters, errors);
+        }
 
         var assembly = Assembly.GetExecutingAssembly();
 

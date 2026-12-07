@@ -181,7 +181,7 @@ splashshell 内置 **21 个适配器**——4 个 shell、14 个语言 REPL、3 
 
 优先级:`--adapters-dir` > `SPLASHSHELL_ADAPTERS_DIR` > 默认目录。
 
-**python 预加载示例**——外部覆盖 YAML 里给 `process.env` 加一条 `SPLASHSHELL_PRELOAD`,集成脚本会在首个提示符前把列出的模块导入会话命名空间(逗号分隔,`module [as alias]` 形式):
+**REPL 预加载示例**——外部覆盖 YAML 里给 `process.env` 加一条 `SPLASHSHELL_PRELOAD`,集成脚本会在首个提示符前把列出的模块导入会话命名空间(逗号分隔,`module [as alias]` 形式;**只接受模块名,不是任意代码**;点分子模块绑定子模块本身,`scipy.stats as st` 绑的是 `scipy.stats`):
 
 ```yaml
 process:
@@ -190,7 +190,9 @@ process:
     SPLASHSHELL_PRELOAD: "polars as pl, pandas as pd"
 ```
 
-预载失败(模块未装)只打一条 stderr 提示,REPL 照常启动。改预载列表 = 改这一行 YAML,不碰集成脚本、不重编译。
+四家运行时同机制:**python**(`importlib.import_module` 进 REPL 命名空间)、**node / bun**(`require()` 绑到 REPL context,bun 的 require 还会转译 TS 包)、**pwsh**(`Import-Module` 进会话——Az.* 模块组预载后,首条 AI cmdlet 不再付 30–70 秒冷导入)。**jshell** 无集成脚本,预载走纯 YAML:`process.env` 设 `CLASSPATH` 指向依赖 jar 目录,必要时覆盖 `command_template` 加 `-classpath`。
+
+预载失败(模块未装)只打一条 stderr 提示,REPL 照常启动。改预载列表 = 改这一行 YAML,不碰集成脚本、不重编译。若 `SPLASHSHELL_ADAPTERS_DIR` 指向的目录不存在,启动时打一行 WARNING 提示,然后只用内嵌适配器。
 
 ## 多 shell 行为
 

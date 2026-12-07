@@ -1,6 +1,6 @@
 ﻿schema: 1
 name: node
-version: 0.2.0
+version: 0.3.0
 description: >
   Node.js interactive REPL with OSC 633 shell-integration-style command
   tracking. Unlike Python, Node has no `-i script.js` flag, so the
@@ -9,6 +9,10 @@ description: >
   the prompt string at each command boundary. Multi-line commands are
   delivered via the same tempfile path Python uses, with a server.eval
   helper that handles const/let/class scoping correctly.
+  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  separated "module [as alias]", configured via the adapter YAML's
+  process.env block): each module is require()d onto the REPL context
+  before the first prompt, best-effort per entry.
 homepage: https://github.com/yotsuda/SplashShell
 license: MIT
 family: repl

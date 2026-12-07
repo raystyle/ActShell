@@ -148,3 +148,30 @@ server.eval = function (code, context, filename, callback) {
 // into memory and compiled it by the time this line executes, so the
 // unlink is safe on Windows (and a no-op if the file is already gone).
 try { fs.unlinkSync(__filename); } catch {}
+
+// Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+// variable (set via the adapter YAML's process.env block — changing what
+// gets preloaded never touches this script). Format: comma-separated
+// "module [as alias]" entries, e.g. "lodash as _, dayjs". Bound on
+// server.context (the REPL's vm context) — NOT on the Node `global` —
+// REPL user code resolves identifiers against server.context, so a
+// global assignment would be invisible at the prompt. Synchronous
+// require() is correct here: the REPL is not reading input yet, so
+// nothing blocks, and preloaded modules land in sys.modules-equivalent
+// cache warm before the first prompt. Best-effort — a failed import
+// prints a stderr note and the REPL comes up with the rest of the list.
+for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
+    const spec = _spec.trim();
+    if (!spec) continue;
+    let modName = spec, alias = spec;
+    const asIdx = spec.lastIndexOf(" as ");
+    if (asIdx >= 0) {
+        modName = spec.slice(0, asIdx).trim();
+        alias = spec.slice(asIdx + 4).trim();
+    }
+    try {
+        server.context[alias] = require(modName);
+    } catch (err) {
+        process.stderr.write(`[splashshell] preload skipped: ${spec}: ${err.message}\n`);
+    }
+}

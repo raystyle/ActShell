@@ -150,3 +150,25 @@ server.context._splashshell_exec_file = function (p) {
 // into memory and compiled it by the time this line executes, so the
 // unlink is safe on Windows (and a no-op if the file is already gone).
 try { fs.unlinkSync(__filename); } catch {}
+
+// Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+// variable — same convention as integration.js (node) and
+// integration.py (python). Bun's require() resolves node_modules
+// exactly like node's, and TS-only packages work because require goes
+// through bun's transpiler. Bound on server.context (the REPL's
+// resolution surface), best-effort on failure.
+for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
+    const spec = _spec.trim();
+    if (!spec) continue;
+    let modName = spec, alias = spec;
+    const asIdx = spec.lastIndexOf(" as ");
+    if (asIdx >= 0) {
+        modName = spec.slice(0, asIdx).trim();
+        alias = spec.slice(asIdx + 4).trim();
+    }
+    try {
+        server.context[alias] = require(modName);
+    } catch (err) {
+        process.stderr.write(`[splashshell] preload skipped: ${spec}: ${err.message}\n`);
+    }
+}
