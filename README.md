@@ -60,8 +60,8 @@ dotnet publish -c Release -r win-x64 -o ./dist     # Linux: -r linux-x64;macOS: 
 
 ```bash
 # Windows
-mkdir "$env:LOCALAPPDATA\Programs\actshell-fork" -Force
-Copy-Item .\dist\actshell.exe "$env:LOCALAPPDATA\Programs\actshell-fork\"
+mkdir "$env:LOCALAPPDATA\Programs\actshell" -Force
+Copy-Item .\dist\actshell.exe "$env:LOCALAPPDATA\Programs\actshell\"
 # Linux / macOS
 mkdir -p ~/.local/bin && cp dist/actshell ~/.local/bin/
 ```
@@ -69,7 +69,7 @@ mkdir -p ~/.local/bin && cp dist/actshell ~/.local/bin/
 **Claude Code**(user 作用域;JSON 反斜杠转义):
 
 ```bash
-claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\Programs\\actshell-fork\\actshell.exe"}'
+claude mcp add-json actshell -s user '{"command":"C:\\Users\\you\\AppData\\Local\\Programs\\actshell\\actshell.exe"}'
 ```
 
 <details>
@@ -78,7 +78,7 @@ claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\
 `%APPDATA%\Claude\claude_desktop_config.json`:
 
 ```json
-{ "mcpServers": { "splash": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\actshell-fork\\actshell.exe" } } }
+{ "mcpServers": { "actshell": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\actshell\\actshell.exe" } } }
 ```
 
 </details>
@@ -87,13 +87,13 @@ claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\
 <summary>OpenCode</summary>
 
 ```bash
-opencode mcp add splash -- /绝对/路径/actshell
+opencode mcp add actshell -- /绝对/路径/actshell
 ```
 
 项目内 `opencode.json`:
 
 ```json
-{ "mcp": { "splash": { "type": "local", "command": ["/绝对/路径/actshell"], "timeout": 180000 } } }
+{ "mcp": { "actshell": { "type": "local", "command": ["/绝对/路径/actshell"], "timeout": 180000 } } }
 ```
 
 OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_command` 上限 170 秒)。
@@ -104,7 +104,7 @@ OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_
 
 - `Build.ps1` / 重建会杀掉运行中的 actshell(MCP proxy 与 worker 控制台),进行中的会话断开——重启客户端会话即重连;控制台 worker 独立存活,REPL 状态不丢(孤儿管道 re-claim)。
 - 升级稳定路径:构建 → 停旧进程 → 拷贝覆盖(运行中的 exe 被锁,直接覆盖失败)。
-- **预编译二进制**:推 `act-v*` tag 触发 CI(fork-release.yml)在 GitHub Releases 挂三平台产物,也可从 [Releases 页](https://github.com/raystyle/ActShell/releases)直接下载。
+- **预编译二进制**:推 `act-v*` tag 触发 CI(release.yml)在 GitHub Releases 挂三平台产物,也可从 [Releases 页](https://github.com/raystyle/ActShell/releases)直接下载。
 
 > 构建、三层测试(单元 / 适配器契约 / CodeAct 冒烟矩阵)、Unix 平台坑位速查、发布流程——见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
@@ -159,7 +159,7 @@ process:
 
 ## 上游关系
 
-上游是 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell);fork 独有改动记在 [CHANGELOG.md](CHANGELOG.md)(历史 `-ray.N` 条目,`0.16.0` 起 ActShell 条目)。`npm/` 打包与上游 `release.yml`(Azure 签名 + npm 发布)已随改名移除——本仓库只走二进制 + GitHub Release。从上游 npm 包迁移:直接按上文构建部署即可(旧包 `npm rm -g splashshell` 清理);旧 `~/.splashshell/adapters/` 自定义 YAML 移到 `~/.actshell/adapters/`。
+上游是 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell);fork 独有改动记在 [CHANGELOG.md](CHANGELOG.md)(历史 `-ray.N` 条目,`0.16.0` 起 ActShell 条目)。上游的 npm 打包与其发布管线(Azure 签名 + npm publish)已随改名移除——本仓库只走二进制 + GitHub Release。从上游 npm 包迁移:直接按上文构建部署即可(旧包 `npm rm -g splashshell` 清理);旧 `~/.splashshell/adapters/` 自定义 YAML 移到 `~/.actshell/adapters/`。
 
 ## 许可证
 

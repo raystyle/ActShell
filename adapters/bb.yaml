@@ -102,13 +102,13 @@ tests:
     expect: "^42$"
 
   - name: "string manipulation"
-    eval: '(clojure.string/upper-case "splash")'
-    expect: '^"SPLASH"$'
+    eval: '(clojure.string/upper-case "act")'
+    expect: '^"ACT"$'
 
   - name: "state: global variable persists"
     setup_sequence:
-      - eval: "(def splash-test 100)"
-    eval: "(+ splash-test 1)"
+      - eval: "(def act-test 100)"
+    eval: "(+ act-test 1)"
     expect: "^101$"
 
   - name: "list construction"
@@ -125,6 +125,6 @@ tests:
 
   - name: "prompt follows a namespace change"
     setup_sequence:
-      - eval: "(ns splash.test)"
+      - eval: "(ns act.test)"
     eval: "(+ 1 2)"
     expect: "^3$"

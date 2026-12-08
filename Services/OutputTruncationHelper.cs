@@ -63,8 +63,8 @@ public class OutputTruncationHelper
     // Tells the AI how to drill into the spill file using actshell's own
     // MCP tools instead of shell commands. Names are deliberately bare
     // (search_files / read_file) so the hint stays valid no matter which
-    // namespace prefix the MCP client applied (splash / splash-stable /
-    // splash-dev / etc.) — the AI resolves that from its tool list.
+    // namespace prefix the MCP client applied (actshell / actshell-stable /
+    // actshell-dev / etc.) — the AI resolves that from its tool list.
     private const string InspectHintFormat = "Inspect with actshell's search_files (pattern=\"<regex>\", path=\"{0}\") or read_file (path=\"{0}\", offset=<line>, limit=<count>).";
     private const string SaveFailedHeaderFormat = "Output too large ({0} characters). Could not save full output to file.";
 

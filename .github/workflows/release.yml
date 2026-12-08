@@ -1,6 +1,6 @@
-name: Fork Release
+name: Release
 
-# raystyle fork release: push a tag matching act-v* to build and
+# actshell release: push a tag matching act-v* to build and
 # publish a GitHub Release with the three platform binaries. This
 # deliberately does NOT trigger on upstream-style v* tags, so an
 # upstream merge bringing v* tags in never fires this pipeline (and

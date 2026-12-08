@@ -94,7 +94,7 @@ ACTSHELL_ADAPTERS_DIR=~/smoke-remote dist/actshell --adapter-tests --only python
 
 ## 发布
 
-发布走 [fork-release.yml](../.github/workflows/fork-release.yml):推 `act-v*` tag → CI 编译三平台 NativeAOT → 每平台先过 unit 测试 → 校验 tag 与 csproj `<Version>` 一致 → 抽 CHANGELOG 对应段做 release notes → GitHub Release 挂三个二进制。不发 npm、不签名;上游风格的 `v*` tag 不会触发本管线(改名前的 `ray-v*` 历史同理,不触发)。
+发布走 [release.yml](../.github/workflows/release.yml):推 `act-v*` tag → CI 编译三平台 NativeAOT → 每平台先过 unit 测试 → 校验 tag 与 csproj `<Version>` 一致 → 抽 CHANGELOG 对应段做 release notes → GitHub Release 挂三个二进制。不发 npm、不签名;上游风格的 `v*` tag 不会触发本管线(改名前的 `ray-v*` 历史同理,不触发)。
 
 发版步骤:
 
