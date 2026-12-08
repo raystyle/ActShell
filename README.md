@@ -104,53 +104,13 @@ OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_
 
 - `Build.ps1` / 重建会杀掉运行中的 splashshell(MCP proxy 与 worker 控制台),进行中的会话断开——重启客户端会话即重连;控制台 worker 独立存活,REPL 状态不丢(孤儿管道 re-claim)。
 - 升级稳定路径:构建 → 停旧进程 → 拷贝覆盖(运行中的 exe 被锁,直接覆盖失败)。
+- **预编译二进制**:推 `ray-v*` tag 触发 CI(fork-release.yml)在 GitHub Releases 挂三平台产物,也可从 [Releases 页](https://github.com/raystyle/SplashShell/releases)直接下载。
+
+> 构建、三层测试(单元 / 适配器契约 / CodeAct 冒烟矩阵)、Unix 平台坑位速查、发布流程——见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
 ---
 
-## 测试
-
-三层测试,全部一条命令、无需 MCP 客户端:
-
-### 单元测试
-
-```bash
-dist/splashshell --test          # Windows: dist\splashshell.exe --test
-```
-
-### 适配器契约测试(对真实解释器)
-
-```bash
-dist/splashshell --adapter-tests [--only <name>]
-```
-
-**Unix 上 headless 可跑**(fork 增强 8c061ae):测试 worker 无头直启,不需要终端模拟器 / X / GUI / 桌面会话——CI 和纯 SSH 机器直接跑。这正是孕育四个 Unix PTY bug 的环境,现在有测试门把守。
-
-### CodeAct 冒烟矩阵(五运行时 × 出名第三方库)
-
-[smoke/](smoke/) 目录:每运行时一个外部覆盖 YAML(`SPLASHSHELL_PRELOAD` 预载 + smoke 断言)。基线:python × polars+rich、node × lodash+dayjs、bun × zod、pwsh × Pester、jshell × ysoserial 核心防御性反序列化。
-
-```bash
-# 指向矩阵目录跑(先按机器本地化 YAML,见下)
-SPLASHSHELL_ADAPTERS_DIR=~/smoke-remote dist/splashshell --adapter-tests --only python
-```
-
-**新机器本地化清单**(从 `smoke/*.yaml` 拷出后按机器改):
-
-1. **python**:venv 解释器绝对路径注入 `executable_candidates` 首位(uv venv);Unix 上把两处 `line_ending: "\r"` 改 `"\n"`(readline 语义)。
-2. **node / bun**:`NODE_PATH` 改本机全局 node_modules(node `npm root -g`;bun `~/.bun/install/global/node_modules`)。
-3. **pwsh**:`$env:TEMP` 断言改括号包裹的 `[System.IO.Path]::GetTempPath()`(Unix 干净环境无 TEMP;参数位裸方法调用是 PowerShell 语法错);`cmd /c exit 7` 类原生退出测试按 `$IsWindows` 分支(`sh -c "exit 7"` 兜底)。
-4. **jshell**:CLASSPATH 指向 ysoserial-core.jar(构建步骤见 [smoke/README.md](smoke/README.md))。
-
-**已验证基线**(2026-12-08,origin master @ c64d8e0):Windows 85/85 unit + 五运行时 smoke 全绿;lan-ubuntu 33/33 headless;lan-linux 33/33 headless(纯 SSH 无 GUI);lan-mac 40/40 headless(python 8 + node 7 + bun 8 + pwsh 17)。
-
-### 验收要点
-
-- 新控制台的首次 `execute_command` 会被 first-use 保护拒绝(报告 live cwd 后要求重发)——这是设计行为,重发即执行。
-- worker 日志按控制台 PID 落盘(`%TEMP%/splashshell-worker-{PID}.log`),含原始 PTY 字节(RAW)——排查任何适配器问题先读它。
-
----
-
-## 适配器与定制
+## 适配器与配置
 
 内置 **21 个适配器**(4 shell + 14 REPL + 3 调试器),全部 YAML 声明式。**node/python/bun** 的历史分别持久化到 `~/.node_repl_history` / `~/.python_history` / `~/.bun_repl_history`(PTY 注入的 AI 命令也在内)。
 
@@ -165,7 +125,27 @@ process:
 
 四家运行时同机制:python(`import_module`)、node/bun(`require()` 绑 REPL context)、pwsh(`Import-Module`,Az.* 预载免 30–70 秒冷导入)。jshell 走纯 YAML(CLASSPATH)。
 
-**自定义适配器目录**:`~/.splashshell/adapters/`(同名覆盖内嵌),可整体改指——`--adapters-dir <path>` > `SPLASHSHELL_ADAPTERS_DIR` > 默认。自定义目录缺失时打一行 WARNING 后回退内嵌。
+**预加载规则**:逗号分隔,`module [as alias]` 形式;**只接受模块名,不是任意代码**;点分子模块绑定子模块本身(`scipy.stats as st` 绑 `scipy.stats`);失败(未装)只打 stderr 提示,REPL 照常启动。
+
+**自定义适配器目录**:`~/.splashshell/adapters/`(Windows 上 `%USERPROFILE%\.splashshell\adapters`),同名 YAML 覆盖内嵌适配器,无需重编译。可整体改指:
+
+- 环境变量 `SPLASHSHELL_ADAPTERS_DIR`(proxy 会显式传给 worker,两边一致)
+- CLI 参数 `--adapters-dir <path>`(单次测试)
+
+优先级:`--adapters-dir` > `SPLASHSHELL_ADAPTERS_DIR` > 默认。目录缺失打一行 WARNING 后回退内嵌。
+
+**覆盖示例(python + polars 预载)**:`~/.splashshell/adapters/python.yaml` 的 `process` 段:
+
+```yaml
+process:
+  executable_candidates:
+    - /home/you/.ai-venv/bin/python    # Unix venv 首位(可选)
+  inherit_environment: true
+  env:
+    SPLASHSHELL_PRELOAD: "polars as pl"
+```
+
+适配器 schema 全量见 [adapters/SCHEMA.md](adapters/SCHEMA.md)。
 
 ## 工具面
 
