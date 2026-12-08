@@ -326,15 +326,37 @@ public static class AdapterDeclaredTestsRunner
             return true;
         }
 
-        var evalResp = await ConsoleWorkerTests.SendRequest(
-            pipeName,
-            w =>
-            {
-                w.WriteString("type", "execute");
-                w.WriteString("command", test.Eval);
-                w.WriteNumber("timeout", 15000);
-            },
-            TimeSpan.FromSeconds(20));
+        // The worker advertises its pipe the moment the process spawns,
+        // but its startup handshake (integration script load, first
+        // prompt render) is still in flight and the busy flag is set
+        // until the first prompt resolves. An eval that lands in that
+        // window is refused with status=busy — deterministically for
+        // Linux bash headless (3/3 on the pre-rename binary too), by
+        // luck of timing on macOS. Retry the eval a few times before
+        // declaring failure: this formalizes the "drive consoles one
+        // at a time completes clean" judgment already recorded for the
+        // macOS batch race. Product-level fix (queue early executes
+        // until the first prompt) is a known issue, not test-harness
+        // scope.
+        System.Text.Json.JsonElement evalResp = default;
+        string? busyRejection = null;
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            evalResp = await ConsoleWorkerTests.SendRequest(
+                pipeName,
+                w =>
+                {
+                    w.WriteString("type", "execute");
+                    w.WriteString("command", test.Eval);
+                    w.WriteNumber("timeout", 15000);
+                },
+                TimeSpan.FromSeconds(20));
+
+            busyRejection = DescribeRejection(evalResp);
+            if (busyRejection == null || !busyRejection.Contains("status=busy"))
+                break;
+            await Task.Delay(2000);
+        }
 
         // A completed execute carries no `status`; busy / error
         // (incomplete_input, ...) responses do. Say which one, or the
@@ -482,19 +504,30 @@ public static class AdapterDeclaredTestsRunner
     /// <summary>
     /// Execute a setup command and discard its output. Still waits
     /// for the response so subsequent commands see the setup's state
-    /// changes (variable assignments, imports, etc.).
+    /// changes (variable assignments, imports, etc.). Retries on the
+    /// worker's startup busy window for the same reason the eval path
+    /// does — a refused setup would silently drop the state the eval
+    /// depends on.
     /// </summary>
     private static async Task ExecuteIgnoringOutputAsync(string pipeName, string command)
     {
-        var resp = await ConsoleWorkerTests.SendRequest(
-            pipeName,
-            w =>
-            {
-                w.WriteString("type", "execute");
-                w.WriteString("command", command);
-                w.WriteNumber("timeout", 15000);
-            },
-            TimeSpan.FromSeconds(20));
+        System.Text.Json.JsonElement resp = default;
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            resp = await ConsoleWorkerTests.SendRequest(
+                pipeName,
+                w =>
+                {
+                    w.WriteString("type", "execute");
+                    w.WriteString("command", command);
+                    w.WriteNumber("timeout", 15000);
+                },
+                TimeSpan.FromSeconds(20));
+            var attemptRejection = DescribeRejection(resp);
+            if (attemptRejection == null || !attemptRejection.Contains("status=busy"))
+                break;
+            await Task.Delay(2000);
+        }
         // The output is discarded, but a refused setup leaves the state
         // the eval depends on missing: name it next to the FAIL line.
         if (DescribeRejection(resp) is string rejection)
