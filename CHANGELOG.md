@@ -2,6 +2,13 @@
 
 All notable changes to actshell (named splashshell for v0.15.1–v0.15.1-ray.1, ripple for v0.8.0–v0.14.1) are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.16.1] - 2026-12-08
+
+### Fixed
+
+- **bash on Linux: distro PS1 command substitutions consumed the OSC C trigger** (0a76315). Ubuntu's session hook runs inside PS1 as a command substitution; the subshell inherits the DEBUG trap and fires a stray `633;C` after each prompt's `633;A` — the worker booted permanently busy (`--adapter-tests` refused every eval with `status=busy`) and, once bypassed, the real AI command starved on a never-opening C-gated capture window. Fix is a `BASH_SUBSHELL` guard in `__rp_debug` plus disarming the pending flag at integration source-exit and around the user's own `PROMPT_COMMAND` eval. Not a rename regression — the pre-rename binary fails identically; it surfaced only now because the first full-suite headless run (all 21 adapters, not just the five smoke runtimes) had never run on Linux. Full-suite headless after the fix: lan-ubuntu 66/66.
+- **`--adapter-tests` runner retries a `status=busy` refusal** (3342ed9) — the worker advertises its pipe before its startup handshake finishes, and an eval landing in that window was refused; up to 4 retries 2 s apart formalize the recorded macOS batch-handshake race judgment.
+
 ## [0.16.0] - 2026-12-08
 
 ### Changed — renamed to ActShell
@@ -17,10 +24,6 @@ All notable changes to actshell (named splashshell for v0.15.1–v0.15.1-ray.1, 
 ### Removed — upstream-only distribution machinery
 
 The fork is pure-binary stdio only; carrying upstream's npm/release assets as dead weight ended: the upstream npm packaging directory, the upstream release workflow (Azure-sign + npm-publish), and `HANDOFF_GARBLING.md` are deleted. `Build.ps1` no longer Authenticode-signs or mirrors the binary into `npm/dist` — it is now a plain stop-and-publish script. Upstream attribution stays in `LICENSE` and this changelog's history.
-
-### Fixed — bash OSC C misfire on distro prompt hooks (surfaced by the first full-suite headless run on lan-ubuntu)
-
-- **Ubuntu-style PS1 command substitutions must not consume the OSC C trigger.** Ubuntu's session-tracking hook runs inside PS1 as a command substitution; every substitution is a subshell that inherits `integration.bash`'s DEBUG trap, so a stray `633;C` fired after each prompt's `633;A` (stream order D,P,A,C). Two failure modes: user-busy tracking saw a command start with no closing prompt — the worker booted permanently busy and every `--adapter-tests` eval was refused with `status=busy` (deterministic; the pre-rename binary fails identically, so not a rename regression) — and once bypassed, the next real AI command found the pending flag already spent, its C-gated capture window never opened, and the command starved to execute timeout. Fix: `(( BASH_SUBSHELL )) && return` in `__rp_debug`, plus disarming the pending flag at integration source-exit and around the user's own `PROMPT_COMMAND` eval. Surfaced only now because the Unix baseline ran the five smoke runtimes one at a time — bash's embedded contract tests had never run headless on Linux. Related: the runner now retries an eval refused with `status=busy` (the recorded macOS batch-handshake race made deterministic).
 
 ### Fixed — Unix PTY spawn (surfaced by the cross-machine smoke matrix on lan-ubuntu/lan-mac)
 

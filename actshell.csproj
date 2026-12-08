@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>actshell</AssemblyName>
     <RootNamespace>ActShell</RootNamespace>
-    <Version>0.16.0</Version>
+    <Version>0.16.1</Version>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <StripSymbols>true</StripSymbols>
