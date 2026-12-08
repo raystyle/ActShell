@@ -88,16 +88,41 @@ __rp_debug() {
 }
 
 PROMPT_COMMAND="__rp_precmd"
-trap __rp_debug DEBUG
+
+# OSC C emission route, by bash version:
+#
+# bash >= 4.4 — PS0. It expands exactly once per real submission, right
+# after readline accepts the line and BEFORE bash executes it: the
+# precise command-start boundary, with no trap in play at all. Empty
+# submissions (the worker's ready-phase Enter kick) don't expand PS0, so
+# an empty cycle can never emit a stray C. Most importantly, distro
+# prompt integrations that run command substitutions at prompt render
+# time (systemd's OSC 3008 hook — PS1 substitution on Ubuntu's bash 5.2,
+# PS0 on bash 5.3 boxes) cannot touch this route: without our DEBUG trap
+# installed, their substitutions are invisible to us.
+#
+# bash < 4.4 (macOS /bin/bash 3.2) — the DEBUG trap fallback. PS0 is
+# silently ignored there, and a bash without OSC C leaves the tracker's
+# resolve gate permanently unmet (every AI command times out). The trap
+# carries the BASH_SUBSHELL guard: on bash 5.2 the prompt-hook
+# substitutions run in subshells that inherit the trap, and without the
+# guard each prompt render fires a stray C after the A (stream order
+# D,P,A,C) that wedges user-busy tracking permanently.
+if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
+    __rp_ps0_emit_c() { __rp_osc "C"; }
+    PS0="\$(__rp_ps0_emit_c)${PS0:-}"
+else
+    trap __rp_debug DEBUG
+fi
 
 # Initial marker — emitted once at integration load so the proxy tracker
 # can distinguish "shell still starting up" from "shell ready for the
 # first user command". The initial OSC A from __rp_precmd's first prompt
 # cycle flips the tracker's _shellReady flag.
 __rp_osc "B"
-# Disarm the DEBUG trap's pending flag at source exit: this file itself
-# is the startup's last top-level command, and the worker's ready-phase
-# Enter kick that follows is an empty submission — an empty cycle must
-# not consume (or queue) a C. The first real prompt cycle re-arms via
-# __rp_precmd.
+# Disarm the DEBUG trap's pending flag at source exit (trap route only;
+# no-op on the PS0 route): this file itself is the startup's last
+# top-level command, and the worker's ready-phase Enter kick that
+# follows is an empty submission — an empty cycle must not consume (or
+# queue) a C. The first real prompt cycle re-arms via __rp_precmd.
 __rp_emit_c_pending=0
