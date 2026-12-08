@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace SplashShell.Services;
@@ -43,6 +44,19 @@ public static class UnixPty
 
     [DllImport("libc", SetLastError = true)]
     private static extern int execvp(string file, string?[] argv);
+
+    [DllImport("libc", EntryPoint = "execv", SetLastError = true)]
+    private static extern int execv(string path, string?[] argv);
+
+    [DllImport("libc", EntryPoint = "ioctl", SetLastError = true)]
+    private static extern int ioctl_tty(int fd, int request);
+
+    // macOS: 0x20007461 — TIOCSCTTY with the high bit set (group arg 0).
+    // Linux never uses this path (posix_spawn grants ctty there).
+    private const int TIOCSCTTY_MACOS = 0x20007461;
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern void _exit(int status);
 
     [DllImport("libc", SetLastError = true)]
     private static extern int chdir(string path);
@@ -443,9 +457,31 @@ public static class UnixPty
                     throw new InvalidOperationException($"file_actions addchdir_np failed: errno={Marshal.GetLastPInvokeError()}");
             }
 
-            int rc = posix_spawnp(out childPid, args[0], fileActions, attr, argv, envp);
+            // macOS takes the fork route: posix_spawn's file_actions open
+            // does NOT grant the controlling tty to the new session on
+            // Darwin (verified empirically: the pwsh child holds the slave
+            // on fd 0-3 yet shows TTY "??", .NET's console then reports
+            // BufferWidth 0, and PSReadLine 2.4.5 crashes on its first
+            // render with IndexOutOfRangeException). TIOCSCTTY can only be
+            // issued by the child itself, which file_actions cannot do.
+            // The multi-threaded-fork hazard that drove the posix_spawn
+            // switch (e417c19 SIGSEGV on Ubuntu 24.04) is neutralized on
+            // the child side by calling only async-signal-safe functions
+            // (setsid/open/ioctl/dup2/close/chdir/execv/_exit) between
+            // fork and exec. Linux keeps posix_spawn: its kernel grants
+            // ctty on the session-leader open, and every Linux run is
+            // green on that path.
+            int rc;
+            if (OperatingSystem.IsMacOS())
+            {
+                rc = ForkExecWithCtty(args, envp, slaveName, workingDirectory, out childPid, (ushort)cols, (ushort)rows);
+            }
+            else
+            {
+                rc = posix_spawnp(out childPid, args[0], fileActions, attr, argv, envp);
+            }
             if (rc != 0)
-                throw new InvalidOperationException($"posix_spawnp failed: errno={rc}");
+                throw new InvalidOperationException($"spawn failed: errno={rc}");
         }
         catch
         {
@@ -462,6 +498,113 @@ public static class UnixPty
 
         return new UnixPtySession(masterFd, childPid);
     }
+
+    /// <summary>
+    /// macOS controlling-tty spawn: fork + setsid + open slave (no
+    /// O_NOCTTY) + TIOCSCTTY + dup2 + execv. Only async-signal-safe calls
+    /// run between fork and execv (see the comment at the call site).
+    /// </summary>
+    private static int ForkExecWithCtty(string[] args, string?[]? envp, string slaveName, string? workingDirectory, out int childPidOut, ushort wsCol, ushort wsRow)
+    {
+        childPidOut = 0;
+        // ALL marshalling allocations happen BEFORE fork: post-fork, only
+        // raw P/Invoke calls run in the child. Prebuilt argv includes the
+        // null sentinel; envp gets one too if present (the posix_spawn
+        // path adds sentinels at marshal time, we must do it ourselves).
+        var argv2 = new string?[args.Length + 1];
+        Array.Copy(args, argv2, args.Length);
+        string?[] envp2;
+        if (envp is { Length: > 0 })
+        {
+            var hasNull = envp[^1] is null;
+            envp2 = hasNull ? envp : envp.Append(null).ToArray();
+        }
+        else
+        {
+            envp2 = Array.Empty<string?>();
+        }
+        bool useEnv = envp2.Length > 0;
+        string exePath = args[0];
+        string cwd = workingDirectory ?? "";
+        bool doChdir = cwd.Length > 0;
+
+        // execve does NOT search PATH (only execvp does, and execvp
+        // consults the caller's environ, not envp). Resolve the
+        // executable against the envp PATH we're about to hand the
+        // child — the same PATH it will see — so a bare adapter
+        // candidate ("pwsh") works on the fork route exactly as it
+        // does on the posix_spawn route (posix_spawnp searches PATH).
+        if (exePath.IndexOf('/') < 0)
+        {
+            string pathEnv = envp2.FirstOrDefault(e => e is not null && e.StartsWith("PATH=", StringComparison.Ordinal)) ?? "PATH=";
+            string searchPath = pathEnv.Length > 5 ? pathEnv[5..] : "/usr/bin:/bin";
+            string? resolved = null;
+            foreach (var dir in searchPath.Split(':', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var candidate = Path.Combine(dir, exePath);
+                if (File.Exists(candidate)) { resolved = candidate; break; }
+            }
+            if (resolved is null)
+                throw new InvalidOperationException($"executable '{exePath}' not found in PATH ({searchPath})");
+            exePath = resolved;
+        }
+
+        int pid = fork();
+        if (pid < 0)
+            return Marshal.GetLastPInvokeError();
+
+        if (pid == 0)
+        {
+            // --- child: async-signal-safe primitives only ---
+            setsid();
+            int sfd = open(slaveName, O_RDWR); // no O_NOCTTY: ctty candidate
+            if (sfd >= 0)
+            {
+                ioctl_tty(sfd, TIOCSCTTY_MACOS); // force the grant on Darwin
+                dup2(sfd, 0);
+                dup2(sfd, 1);
+                dup2(sfd, 2);
+                if (sfd > 2) close(sfd);
+            }
+            // Belt-and-braces: re-issue the parent's winsize from the
+            // child side. TIOCSWINSZ on the master sets the kernel-side
+            // size, but macOS's .NET console queries the *controlling
+            // tty's* winsize — and a second geometry write guarantees
+            // both directions agree even if the master's ioctl raced
+            // with the fork.
+            var ws2 = new WinSize { ws_col = wsCol, ws_row = wsRow };
+            ioctl(0, TIOCSWINSZ, ref ws2);
+            if (doChdir)
+                chdir(cwd);
+
+            // Close every other inherited fd: the master must not leak
+            // into the child (that bug class is what 1f390e6 fixed on
+            // Linux via O_CLOEXEC; here we close the range explicitly).
+            for (int fd = 3; fd < 256; fd++)
+                close(fd);
+
+            if (useEnv)
+                execve_compat(exePath, argv2, envp2);
+            else
+                execvp(exePath, argv2); // execvp: search PATH — execv does not, and adapter candidates may be bare names
+
+            _exit(127); // exec failed
+        }
+
+        // --- parent ---
+        childPidOut = pid;
+        return 0;
+    }
+
+    private static string?[] AppendNull(string[] args)
+    {
+        var argv = new string?[args.Length + 1];
+        Array.Copy(args, argv, args.Length);
+        return argv;
+    }
+
+    [DllImport("libc", EntryPoint = "execve", SetLastError = true)]
+    private static extern int execve_compat(string path, string?[] argv, string?[] envp);
 
     private static string[] ParseCommandLine(string cmdLine)
     {

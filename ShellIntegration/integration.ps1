@@ -356,6 +356,18 @@ $ExecutionContext.InvokeCommand.PreCommandLookupAction = {
 # will).
 Write-Host -NoNewline (__rp_osc_str "B")
 
+# Headless (detached PTY) PSReadLine crash guard, secondary layer:
+# the primary fix sets TERM in the adapter's init_invocation_template
+# BEFORE `Import-Module PSReadLine` runs (PSReadLine inits its render
+# geometry at import; after that, a TERM set is too late). This guard
+# covers re-import paths (Remove-Module PSReadLine; Import-Module ...)
+# and any launch form that skips the template.
+try {
+    if ($IsWindows -eq $false -and [string]::IsNullOrEmpty($env:TERM)) {
+        $env:TERM = "xterm-256color"
+    }
+} catch { }
+
 # PSReadLine integrations — best-effort. PSReadLine is normally loaded in
 # interactive pwsh (splashshell's launch line also calls Import-Module on it),
 # but a screen-reader fallback or an explicit Remove-Module would leave the

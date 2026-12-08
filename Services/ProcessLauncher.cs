@@ -143,7 +143,16 @@ public class ProcessLauncher
     [UnsupportedOSPlatform("windows")]
     private static int LaunchHeadlessUnix(string exePath, string args, string cwd)
     {
-        var cmdLine = $"exec \"{exePath}\" {args} </dev/null >/dev/null 2>&1";
+        // TERM must exist in the child environment before the shell
+        // initializes its console: .NET decides its terminal path at
+        // startup, and without TERM it reports [Console]::BufferWidth=0
+        // — which crashes PSReadLine 2.4.5's first render on macOS
+        // (IndexOutOfRangeException, its crash report prints
+        // BufferWidth: 0). The visible-terminal path always has TERM;
+        // this fills the headless gap the same way.
+        var term = Environment.GetEnvironmentVariable("TERM");
+        if (string.IsNullOrEmpty(term)) term = "xterm-256color";
+        var cmdLine = $"export TERM={term}; exec \"{exePath}\" {args} </dev/null >/dev/null 2>&1";
         var bashPsi = new ProcessStartInfo
         {
             FileName = "/bin/bash",

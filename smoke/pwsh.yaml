@@ -155,7 +155,7 @@ tests:
     # $? false + $LASTEXITCODE unchanged → generic failure exit 1, which
     # is the honest "pipeline failed, no meaningful native exit code"
     # signal.
-    eval: Get-Item C:\does-not-exist-rpl1
+    eval: Get-Item /does-not-exist-rpl1-xyz
     expect_exit_code: 1
     expect_error: true
   - name: lastexitcode_does_not_leak_after_native
@@ -167,7 +167,7 @@ tests:
     # Failed. Post-fix the PreCommandLookupAction snapshot shows
     # $LASTEXITCODE is unchanged this pipeline, so the resolver defers
     # to $? (true) and emits exit 0.
-    setup: cmd /c exit 7
+    setup: 'if ($IsWindows) { cmd /c exit 7 } else { sh -c "exit 7" }'
     eval: "2 + 3"
     expect: '^5$'
     expect_exit_code: 0

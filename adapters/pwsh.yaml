@@ -36,7 +36,7 @@ init:
   tempfile:
     prefix: .splashshell-integration-
     extension: .ps1
-  init_invocation_template: "Import-Module PSReadLine -ErrorAction SilentlyContinue; . '{tempfile_path}'; Remove-Item '{tempfile_path}' -ErrorAction SilentlyContinue"
+  init_invocation_template: "$env:TERM = if ($env:TERM) { $env:TERM } else { 'xterm-256color' }; Import-Module PSReadLine -ErrorAction SilentlyContinue; . '{tempfile_path}'; Remove-Item '{tempfile_path}' -ErrorAction SilentlyContinue"
   script_resource: integration.ps1
   banner_injection:
     mode: prepend_to_tempfile
