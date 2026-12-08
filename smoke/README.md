@@ -32,6 +32,8 @@ SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only jshel
 - bun 预载别名是 `zod as z`(测试引用 `z`);node 的 dayjs 断言匹配 REPL 带引号的回显(`^'2026-12-07'$`)。
 - Pester 6 要求从**已保存文件**跑 Describe(splashshell 的多行 AI 命令走 tempfile/编码 scriptblock,属"未保存"上下文)——smoke 断言的形态就是写真实 .Tests.ps1 再 Invoke-Pester,这正是 AI 实际用 Pester 的形态。Unix pwsh 无 `$env:TEMP`,断言里用 `[System.IO.Path]::GetTempPath()` 跨平台取临时目录。
 - 基线(2026-12-07,本机 Windows 11):python 8/8、node 7/7、bun 8/8、pwsh 10/10。
+- 基线(2026-12-08,lan-ubuntu / lan-linux,SSH 无 GUI):unix 上 `--adapter-tests` 已解禁(8c061ae,测试 worker 走无头直启,不需要终端/X/桌面),python 8/8、node 7/8、bun 8/8、pwsh 10/10(lan-linux);python 在 lan-ubuntu 8/8。
+- **Unix pwsh 冒烟断言注意**:worker 是干净环境,`$env:TEMP` 在 Linux/macOS 的 pwsh 里不设——断言一律用 `[System.IO.Path]::GetTempPath()`(须括号包裹,方法调用在参数位必须 `([System.IO.Path]::GetTempPath())` 形);`cmd /c exit 7` 类原生退出测试须分支 `if ($IsWindows) { cmd ... } else { sh -c "exit 7" }`。
 
 ## 跨机部署(Unix)实测注记(2026-12-07,lan-ubuntu / lan-mac)
 

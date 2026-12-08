@@ -125,7 +125,7 @@ probe:
 tests:
   - name: "smoke: Pester saved-file run"
     eval: >-
-      $f = Join-Path $env:TEMP 'smoke.Tests.ps1'; Set-Content $f "Describe 'smoke' { It 'adds' { 1+1 | Should -Be 2 } }"; $r = Invoke-Pester $f -PassThru; Remove-Item $f -ErrorAction SilentlyContinue; "PesterPassed:$($r.PassedCount)"
+      $f = Join-Path ([System.IO.Path]::GetTempPath()) 'smoke.Tests.ps1'; Set-Content $f "Describe 'smoke' { It 'adds' { 1+1 | Should -Be 2 } }"; $r = Invoke-Pester $f -PassThru; Remove-Item $f -ErrorAction SilentlyContinue; "PesterPassed:$($r.PassedCount)"
     expect: "^PesterPassed:1$"
   - name: simple_arithmetic
     eval: "2 + 3"
@@ -144,7 +144,7 @@ tests:
     # $LASTEXITCODE was updated BY THIS pipeline (the snapshot taken at
     # PreCommandLookupAction differs from the post-pipeline value), so
     # integration.ps1's exit-code resolver emits exit 7.
-    eval: "cmd /c exit 7"
+    eval: 'if ($IsWindows) { cmd /c exit 7 } else { sh -c "exit 7" }'
     expect_exit_code: 7
     expect_error: true
   - name: cmdlet_error_surfaces_exit_1
@@ -172,7 +172,7 @@ tests:
     expect: '^5$'
     expect_exit_code: 0
   - name: cwd_change_tracked
-    setup: "Set-Location $env:TEMP"
+    setup: "Set-Location ([System.IO.Path]::GetTempPath())"
     eval: "$PWD.Path"
     expect_cwd_update: true
   - name: manual_lastexitcode_does_not_leak_in_pipeline
