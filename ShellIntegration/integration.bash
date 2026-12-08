@@ -32,6 +32,14 @@ __rp_precmd() {
     __rp_osc "A"
 
     if [[ -n "$__rp_original_prompt_command" ]]; then
+        # The user's own PROMPT_COMMAND can run real commands (session
+        # trackers, vcs_info shellers) whose DEBUG-trip fires would
+        # consume the pending C AFTER our A — the tracker then sees a
+        # user-command-start with no closing prompt and stays busy
+        # forever (observed: Ubuntu 3008 session hook, TERM-aware).
+        # Prompt-hook commands are not command starts; disarm around
+        # the eval.
+        __rp_emit_c_pending=0
         eval "$__rp_original_prompt_command"
     fi
 
@@ -66,6 +74,15 @@ __rp_precmd() {
 __rp_debug() {
     (( __rp_emit_c_pending )) || return
     [[ "$BASH_COMMAND" == "__rp_precmd" ]] && return
+    # PS1 command substitutions (distro session hooks, vcs_info callers)
+    # run in subshells that inherit this trap; letting them consume the
+    # pending flag emits a stray C AFTER the prompt's A — user-busy
+    # tracking then sees a command start with no closing prompt (worker
+    # boots permanently busy), and the next real command finds the flag
+    # already spent (C never fires at its start; the AI command starves
+    # on the C-gated capture window). Only top-level main-shell
+    # commands arm/fire the C.
+    (( BASH_SUBSHELL )) && return
     __rp_emit_c_pending=0
     __rp_osc "C"
 }
@@ -78,3 +95,9 @@ trap __rp_debug DEBUG
 # first user command". The initial OSC A from __rp_precmd's first prompt
 # cycle flips the tracker's _shellReady flag.
 __rp_osc "B"
+# Disarm the DEBUG trap's pending flag at source exit: this file itself
+# is the startup's last top-level command, and the worker's ready-phase
+# Enter kick that follows is an empty submission — an empty cycle must
+# not consume (or queue) a C. The first real prompt cycle re-arms via
+# __rp_precmd.
+__rp_emit_c_pending=0
