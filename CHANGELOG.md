@@ -18,6 +18,10 @@ All notable changes to actshell (named splashshell for v0.15.1–v0.15.1-ray.1, 
 
 The fork is pure-binary stdio only; carrying upstream's npm/release assets as dead weight ended: the upstream npm packaging directory, the upstream release workflow (Azure-sign + npm-publish), and `HANDOFF_GARBLING.md` are deleted. `Build.ps1` no longer Authenticode-signs or mirrors the binary into `npm/dist` — it is now a plain stop-and-publish script. Upstream attribution stays in `LICENSE` and this changelog's history.
 
+### Fixed — bash OSC C misfire on distro prompt hooks (surfaced by the first full-suite headless run on lan-ubuntu)
+
+- **Ubuntu-style PS1 command substitutions must not consume the OSC C trigger.** Ubuntu's session-tracking hook runs inside PS1 as a command substitution; every substitution is a subshell that inherits `integration.bash`'s DEBUG trap, so a stray `633;C` fired after each prompt's `633;A` (stream order D,P,A,C). Two failure modes: user-busy tracking saw a command start with no closing prompt — the worker booted permanently busy and every `--adapter-tests` eval was refused with `status=busy` (deterministic; the pre-rename binary fails identically, so not a rename regression) — and once bypassed, the next real AI command found the pending flag already spent, its C-gated capture window never opened, and the command starved to execute timeout. Fix: `(( BASH_SUBSHELL )) && return` in `__rp_debug`, plus disarming the pending flag at integration source-exit and around the user's own `PROMPT_COMMAND` eval. Surfaced only now because the Unix baseline ran the five smoke runtimes one at a time — bash's embedded contract tests had never run headless on Linux. Related: the runner now retries an eval refused with `status=busy` (the recorded macOS batch-handshake race made deterministic).
+
 ### Fixed — Unix PTY spawn (surfaced by the cross-machine smoke matrix on lan-ubuntu/lan-mac)
 
 Four upstream-grade Unix bugs, each verified on real hardware before the fix landed. Symptom across all of them: adapter consoles hang `busy` forever and the tracker never resolves a command.
