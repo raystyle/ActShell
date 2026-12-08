@@ -1,6 +1,6 @@
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Tests for the pure helper methods on ConsoleManager — drift detection,

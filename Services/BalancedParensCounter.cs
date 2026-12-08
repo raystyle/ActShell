@@ -1,6 +1,6 @@
-using SplashShell.Services.Adapters;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Scans a block of input text against an adapter's

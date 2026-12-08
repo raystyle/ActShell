@@ -1,9 +1,9 @@
 ﻿using System.Diagnostics;
 using System.Text.RegularExpressions;
-using SplashShell.Services;
-using SplashShell.Services.Adapters;
+using ActShell.Services;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Runs each loaded adapter's tests: block against a real worker.
@@ -11,12 +11,12 @@ namespace SplashShell.Tests;
 /// The point is two-fold:
 ///
 /// 1. Adapter authors (including community contributors via
-///    ~/.splashshell/adapters/ in Phase C milestone 1) can declare
+///    ~/.actshell/adapters/ in Phase C milestone 1) can declare
 ///    tests: blocks in YAML alongside their adapter and run them
-///    via `splashshell.exe --test --e2e` to confirm the adapter actually
+///    via `actshell.exe --test --e2e` to confirm the adapter actually
 ///    works end-to-end, without writing any C#.
 ///
-/// 2. splashshell gets a generic quality gate: every adapter that ships
+/// 2. actshell gets a generic quality gate: every adapter that ships
 ///    with the binary has its tests: block exercised on every CI
 ///    run, so a regression in either the adapter YAML or the
 ///    shared framework code (BuildCommandLine, env block, OSC

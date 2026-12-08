@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Unix PTY (forkpty) wrapper for Linux and macOS.

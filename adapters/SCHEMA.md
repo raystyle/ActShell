@@ -1,11 +1,11 @@
-# splashshell adapter schema — v1 draft
+# actshell adapter schema — v1 draft
 
-Declarative description of an interactive process so splashshell can drive it over a
+Declarative description of an interactive process so actshell can drive it over a
 PTY with the same runtime. Covers **shells** (pwsh, bash, zsh, cmd, fish, nu…)
 and **REPLs** (python, node, clojure, ghci, sbcl, iex…) under one contract.
 
 Status: **draft**. Not frozen. Expect breaking changes until `schema: 1` is
-stamped on a shipped splashshell release.
+stamped on a shipped actshell release.
 
 ---
 
@@ -16,7 +16,7 @@ stamped on a shipped splashshell release.
    *what* patterns to look for.
 2. **Marker-first prompt detection.** Regex-based prompt matching is a fallback.
    The primary strategy is to inject a unique marker string (OSC 633 for shells,
-   `\u0001SPLASHSHELL\u0001` for REPLs) at startup so the runtime can locate prompt
+   `\u0001ACTSHELL\u0001` for REPLs) at startup so the runtime can locate prompt
    boundaries without risking false positives from command output.
 3. **Exec-form commands only.** `process.command_template` is expanded with
    named placeholders. Shell-interpolated strings are forbidden — no quoting
@@ -168,7 +168,7 @@ init:
   #   $global:__rp_pending ...
   init_invocation_template: "..."
   tempfile:
-    prefix: .splashshell-integration-
+    prefix: .actshell-integration-
     extension: .ps1
   banner_injection:
     mode: prepend_to_tempfile | write_before_pty | none
@@ -180,8 +180,8 @@ init:
     dir_env_var: ZDOTDIR
     file_name: .zshrc
   marker:                           # strategy: marker (REPL path)
-    primary:      "\u0001SPLASHSHELL\u0001>>> "
-    continuation: "\u0001SPLASHSHELL\u0001... "
+    primary:      "\u0001ACTSHELL\u0001>>> "
+    continuation: "\u0001ACTSHELL\u0001... "
 ```
 
 **Strategy values** determine which sub-fields are relevant:
@@ -243,8 +243,8 @@ prompt:
     property_updates:
       cwd_key: Cwd
   # -- OR for marker strategy:
-  # primary: '^\u0001SPLASHSHELL\u0001>>> $'
-  # continuation: '^\u0001SPLASHSHELL\u0001\.\.\. $'
+  # primary: '^\u0001ACTSHELL\u0001>>> $'
+  # continuation: '^\u0001ACTSHELL\u0001\.\.\. $'
   # group_captures:
   #   - { name: counter, group: 1, type: int, role: monotonic_counter }
   # -- OR for regex strategy:
@@ -362,11 +362,11 @@ input:
     char_literal_prefix: '#\'        # reader-macro: #\( is not an open paren
     datum_comment_prefix: '#;'       # reader-macro: #;expr skips next datum
   tempfile:
-    prefix: .splashshell-exec-
+    prefix: .actshell-exec-
     extension: .ps1
-    path_template: "{temp_dir}/.splashshell-exec-{pid}-{guid}.ps1"
+    path_template: "{temp_dir}/.actshell-exec-{pid}-{guid}.ps1"
     invocation_template: ". '{path}'; Remove-Item '{path}' -ErrorAction SilentlyContinue"
-    history_filter: '\.splashshell-exec-.*\.ps1'
+    history_filter: '\.actshell-exec-.*\.ps1'
     cleanup_on_start: true
     stale_ttl_hours: 24
   chunk_delay_ms: 0
@@ -384,7 +384,7 @@ input:
   fsi `--readline-`, Racket `-i`, CCL, ABCL — and pass raw bytes straight to
   the parser, which rejects `U+0001` as an invalid non-printable character.
   Empirical verification per adapter is the only way to know what's safe:
-  walk the adapter in splashshell, type into its console window, run
+  walk the adapter in actshell, type into its console window, run
   execute_command, confirm the clear bytes wipe the buffer without syntax
   errors, then add the field. Adapters that haven't been verified should
   leave it null — "nothing written" means user-typed bytes still corrupt
@@ -405,7 +405,7 @@ input:
   reaches the interpreter:
   - `direct` — write line-by-line to PTY stdin (bash, zsh, most REPLs)
   - `tempfile` — write the body to a temp file and dot-source it (cmd's
-    `.splashshell-exec-*.cmd`, any REPL that needs stable multi-line parsing)
+    `.actshell-exec-*.cmd`, any REPL that needs stable multi-line parsing)
   - `heredoc` — send `cat <<EOF ... EOF` construct (reserved)
   - `wrapper` — send `wrapper.open + body + wrapper.close` (ghci)
   - `encoded_scriptblock` — base64-encode the body and send a single-line
@@ -415,7 +415,7 @@ input:
     but without disk I/O or history-filter bookkeeping. Dropped back to
     `tempfile` if the encoded line would exceed PSReadLine's input cap.
 - **`tempfile.history_filter`** — regex matched against shell history entries.
-  Lines matching this are hidden from shell history so splashshell's
+  Lines matching this are hidden from shell history so actshell's
   implementation detail doesn't pollute the user's `Up-arrow` recall.
 - **`balanced_parens.char_literal_prefix`** — reader-macro prefix that
   escapes a single character from bracket counting (Racket's `#\`,
@@ -436,7 +436,7 @@ input:
 ```yaml
 modes:
   - name: main
-    primary: "\u0001SPLASHSHELL\u0001iex(?)> "
+    primary: "\u0001ACTSHELL\u0001iex(?)> "
     default: true
   - name: pry
     auto_enter: true
@@ -451,7 +451,7 @@ modes:
     exit_commands:
       - { command: "continue", effect: resume }
       - { command: "respawn()", effect: return_to_toplevel }
-    exit_detect: '^\u0001SPLASHSHELL\u0001iex\(\d+\)> $'
+    exit_detect: '^\u0001ACTSHELL\u0001iex\(\d+\)> $'
 ```
 
 - **`auto_enter: true`** — this mode is entered by the REPL itself (e.g. an
@@ -594,7 +594,7 @@ Feature flags that the runtime and MCP clients can query.
 | `async_output` | bool | Background concurrency can produce output between commands |
 | `exit_code` | `true` \| `false` \| `unreliable` | Exit code fidelity. `unreliable` means always 0 (cmd's limitation) |
 | `cwd_tracking` | bool | Adapter emits cwd updates via OSC P (or equivalent) |
-| `cwd_format` | `windows_native` \| `posix` \| `none` | Shape of reported cwd strings. `windows_native` (`C:\foo`) can be passed to CreateProcess's `lpCurrentDirectory` directly; `posix` (`/mnt/c/foo`, `/home/u`) forces splashshell to inject a `cd` preamble at the command level when spawning a replacement console. Only meaningful when `cwd_tracking: true`. |
+| `cwd_format` | `windows_native` \| `posix` \| `none` | Shape of reported cwd strings. `windows_native` (`C:\foo`) can be passed to CreateProcess's `lpCurrentDirectory` directly; `posix` (`/mnt/c/foo`, `/home/u`) forces actshell to inject a `cd` preamble at the command level when spawning a replacement console. Only meaningful when `cwd_tracking: true`. |
 | `job_control` | bool | `&`, `fg`, `bg`, Ctrl-Z suspend work |
 | `shell_integration` | string \| null | Protocol name: `osc633`, `iterm2`, `kitty`, or null |
 | `user_busy_detection` | enum | How to detect the user is typing: `osc_b`, `process_polling`, `none` |
@@ -675,14 +675,14 @@ Supported assertions:
 5. Write the integration script (if any) with the unique marker injection.
 6. Fill in `tests:` — aim for at least 5, covering simple eval, state
    persistence, multi-line input, error recovery, and any mode transitions.
-7. Run `splashshell adapter test adapters/your-adapter.yaml` to verify it.
+7. Run `actshell adapter test adapters/your-adapter.yaml` to verify it.
 8. Submit a PR to the adapter registry.
 
 ---
 
 ## 17. Versioning policy
 
-- **`schema` field is sacred.** Once `schema: 1` ships on a stable splashshell
+- **`schema` field is sacred.** Once `schema: 1` ships on a stable actshell
   release, additions are allowed; removals and semantic changes require
   `schema: 2`.
 - **Adapter `version` field is independent** of the schema version. Adapters

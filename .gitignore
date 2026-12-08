@@ -14,3 +14,6 @@ scratch/
 
 # Local Claude Code session state (runtime artifacts, not source).
 .claude/
+
+# PowerShell LSP runtime state file
+PowerShellEditorServices.json

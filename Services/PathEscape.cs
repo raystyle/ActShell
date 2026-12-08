@@ -1,7 +1,7 @@
 using System;
-using SplashShell.Services.Adapters;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Quote context for <see cref="PathEscape.Escape"/>. Declared by an

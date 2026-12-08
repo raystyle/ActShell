@@ -1,5 +1,5 @@
-﻿// splashshell Node.js REPL integration — installs OSC 633 emission into the
-// repl.start() prompt rendering so splashshell can track command boundaries
+﻿// actshell Node.js REPL integration — installs OSC 633 emission into the
+// repl.start() prompt rendering so actshell can track command boundaries
 // the same way it does for pwsh / bash / python.
 //
 // Node has no `-i script.js` flag (unlike Python's `python -i script.py`),
@@ -17,7 +17,7 @@
 // a clean "> " for readline's width math and emits OSC as a zero-width
 // side channel.
 //
-// The "before" ordering matters for AI-facing output: splashshell's
+// The "before" ordering matters for AI-facing output: actshell's
 // CommandOutputRenderer caps the command-output window at the OSC A
 // position, so OSC A firing AFTER the visible "> " would leak the
 // prompt char into every node command's response (the original cause
@@ -25,8 +25,8 @@
 // land RIGHT BEFORE the prompt — clean output. OSC sequences are
 // zero-width so writing them at any cursor position is safe.
 //
-// Multi-line command bodies arrive via splashshell's tempfile delivery as
-// `await _splashshell_exec_file("...")`. The helper is async + top-level
+// Multi-line command bodies arrive via actshell's tempfile delivery as
+// `await _actshell_exec_file("...")`. The helper is async + top-level
 // await so const/let/class declarations evaluated through the REPL's
 // own server.eval() leak into the REPL context the way they would for
 // directly typed input.
@@ -38,24 +38,24 @@ const ESC = "\x1b";
 const BEL = "\x07";
 const osc = (code) => `${ESC}]633;${code}${BEL}`;
 
-let _splashshellFirstPrompt = true;
-let _splashshellLastCwd = null;
+let _actshellFirstPrompt = true;
+let _actshellLastCwd = null;
 
-function _splashshellOscPrefix() {
+function _actshellOscPrefix() {
     const parts = [];
-    if (!_splashshellFirstPrompt) {
+    if (!_actshellFirstPrompt) {
         // A command (or the integration loader) just finished. Node's
         // REPL doesn't surface a per-expression exit code, so emit D;0
         // unconditionally — same convention Python uses.
         parts.push(osc("D;0"));
     }
-    _splashshellFirstPrompt = false;
+    _actshellFirstPrompt = false;
 
     let cwd;
     try { cwd = process.cwd(); } catch { cwd = null; }
-    if (cwd && cwd !== _splashshellLastCwd) {
+    if (cwd && cwd !== _actshellLastCwd) {
         parts.push(osc("P;Cwd=" + cwd));
-        _splashshellLastCwd = cwd;
+        _actshellLastCwd = cwd;
     }
 
     parts.push(osc("A"));
@@ -71,27 +71,27 @@ const server = repl.start({
     ignoreUndefined: false,
 });
 
-// Fire the very first PromptStart event manually so splashshell's worker
+// Fire the very first PromptStart event manually so actshell's worker
 // observes it and flips _ready. The constructor's first displayPrompt
 // already ran with the plain prompt above (before this line executed),
 // and we can't intercept it without monkey-patching the prototype, so
 // just emit the OSC bytes here. They're zero-width — they don't
 // disturb the cursor that readline just positioned at column 2.
-process.stdout.write(_splashshellOscPrefix());
+process.stdout.write(_actshellOscPrefix());
 
-const _splashshellOriginalDisplayPrompt = server.displayPrompt.bind(server);
+const _actshellOriginalDisplayPrompt = server.displayPrompt.bind(server);
 server.displayPrompt = function (preserveCursor) {
     // Emit OSC bytes BEFORE the visible prompt so OSC A's position
     // caps the command-output window RIGHT BEFORE the "> " — without
     // this, the prompt char leaks into every command's MCP response.
     // OSC is zero-width — the subsequent displayPrompt still positions
     // the cursor correctly.
-    process.stdout.write(_splashshellOscPrefix());
-    return _splashshellOriginalDisplayPrompt(preserveCursor);
+    process.stdout.write(_actshellOscPrefix());
+    return _actshellOriginalDisplayPrompt(preserveCursor);
 };
 
-// Multi-line command delivery. splashshell writes the body to a tempfile and
-// sends `await _splashshell_exec_file("path")` as a single line. We re-eval
+// Multi-line command delivery. actshell writes the body to a tempfile and
+// sends `await _actshell_exec_file("path")` as a single line. We re-eval
 // the body through the REPL's own server.eval, which handles top-level
 // const/let/class scoping the same way directly typed input does. The
 // finally block deletes the tempfile so interrupted commands don't
@@ -101,7 +101,7 @@ server.displayPrompt = function (preserveCursor) {
 // NOT to the Node `global` — they're different objects. REPL user code
 // resolves identifiers against server.context, so a plain `global.foo`
 // assignment from this file would be invisible at the prompt.
-server.context._splashshell_exec_file = function (p) {
+server.context._actshell_exec_file = function (p) {
     return new Promise((resolve, reject) => {
         let body;
         try {
@@ -120,28 +120,28 @@ server.context._splashshell_exec_file = function (p) {
 
 // Command history persistence. Node's readline writes
 // ~/.node_repl_history for hand-typed sessions, but PTY-injected lines
-// from splashshell bypass the readline history append. server.eval sees
+// from actshell bypass the readline history append. server.eval sees
 // every line the REPL evaluates, so the patch appends each entry to
 // ~/.node_repl_history as it is evaluated. The tempfile invocation line
-// (await _splashshell_exec_file(...)) is filtered out so the file
+// (await _actshell_exec_file(...)) is filtered out so the file
 // records what was actually run, not the plumbing. History writes are
 // best-effort — never fail the eval for them.
-const _splashshellHistoryPath = require("os").homedir() + "/.node_repl_history";
-function _splashshellAppendHistory(line) {
+const _actshellHistoryPath = require("os").homedir() + "/.node_repl_history";
+function _actshellAppendHistory(line) {
     const entry = line.replace(/[\r\n]+$/, "");
     if (!entry) return;
-    if (entry.startsWith("await _splashshell_exec_file(")) return;
+    if (entry.startsWith("await _actshell_exec_file(")) return;
     try {
-        fs.appendFileSync(_splashshellHistoryPath, entry + "\n");
+        fs.appendFileSync(_actshellHistoryPath, entry + "\n");
     } catch {
         // Best-effort — never fail the eval for history persistence.
     }
 }
 
-const _splashshellOriginalEval = server.eval.bind(server);
+const _actshellOriginalEval = server.eval.bind(server);
 server.eval = function (code, context, filename, callback) {
-    _splashshellAppendHistory(code);
-    _splashshellOriginalEval(code, context, filename, callback);
+    _actshellAppendHistory(code);
+    _actshellOriginalEval(code, context, filename, callback);
 };
 
 // Self-delete the integration tempfile. Node has already read this file
@@ -149,7 +149,7 @@ server.eval = function (code, context, filename, callback) {
 // unlink is safe on Windows (and a no-op if the file is already gone).
 try { fs.unlinkSync(__filename); } catch {}
 
-// Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+// Generic preloader driven by the ACTSHELL_PRELOAD environment
 // variable (set via the adapter YAML's process.env block — changing what
 // gets preloaded never touches this script). Format: comma-separated
 // "module [as alias]" entries, e.g. "lodash as _, dayjs". Bound on
@@ -160,7 +160,7 @@ try { fs.unlinkSync(__filename); } catch {}
 // nothing blocks, and preloaded modules land in sys.modules-equivalent
 // cache warm before the first prompt. Best-effort — a failed import
 // prints a stderr note and the REPL comes up with the rest of the list.
-for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
+for (const _spec of (process.env.ACTSHELL_PRELOAD || "").split(",")) {
     const spec = _spec.trim();
     if (!spec) continue;
     let modName = spec, alias = spec;
@@ -172,6 +172,6 @@ for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
     try {
         server.context[alias] = require(modName);
     } catch (err) {
-        process.stderr.write(`[splashshell] preload skipped: ${spec}: ${err.message}\n`);
+        process.stderr.write(`[actshell] preload skipped: ${spec}: ${err.message}\n`);
     }
 }

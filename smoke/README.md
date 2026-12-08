@@ -16,31 +16,31 @@
 
 ```bash
 # 全矩阵(在本仓库根)
-SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only python
-SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only node
-SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only bun
-SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only pwsh
-SPLASHSHELL_ADAPTERS_DIR=smoke dist/splashshell.exe --adapter-tests --only jshell
+ACTSHELL_ADAPTERS_DIR=smoke dist/actshell.exe --adapter-tests --only python
+ACTSHELL_ADAPTERS_DIR=smoke dist/actshell.exe --adapter-tests --only node
+ACTSHELL_ADAPTERS_DIR=smoke dist/actshell.exe --adapter-tests --only bun
+ACTSHELL_ADAPTERS_DIR=smoke dist/actshell.exe --adapter-tests --only pwsh
+ACTSHELL_ADAPTERS_DIR=smoke dist/actshell.exe --adapter-tests --only jshell
 ```
 
-逐台机器:先按上表装库,再复制 `smoke/*.yaml` 到 `~/.splashshell/adapters/`(或用 `SPLASHSHELL_ADAPTERS_DIR` 直指本目录),复跑同命令。
+逐台机器:先按上表装库,再复制 `smoke/*.yaml` 到 `~/.actshell/adapters/`(或用 `ACTSHELL_ADAPTERS_DIR` 直指本目录),复跑同命令。
 
 ## 跨平台注意(Windows / lan-ubuntu / lan-mac)
 
 - **NODE_PATH 段是 Windows 路径**(`C:/Users/ray/...`):Unix 机器复制后改成本机的全局 node_modules(node: `npm root -g`;bun: `~/.bun/install/global/node_modules`),或删掉 NODE_PATH 行改为在 REPL 的 cwd 附近装 node_modules。
 - node/bun 的 `require` 不解析全局目录——NODE_PATH 是让全局包可预载的关键;python(pip 用户区)与 pwsh(PSModulePath)原生支持用户级全局,无此差异。
 - bun 预载别名是 `zod as z`(测试引用 `z`);node 的 dayjs 断言匹配 REPL 带引号的回显(`^'2026-12-07'$`)。
-- Pester 6 要求从**已保存文件**跑 Describe(splashshell 的多行 AI 命令走 tempfile/编码 scriptblock,属"未保存"上下文)——smoke 断言的形态就是写真实 .Tests.ps1 再 Invoke-Pester,这正是 AI 实际用 Pester 的形态。Unix pwsh 无 `$env:TEMP`,断言里用 `[System.IO.Path]::GetTempPath()` 跨平台取临时目录。
+- Pester 6 要求从**已保存文件**跑 Describe(actshell 的多行 AI 命令走 tempfile/编码 scriptblock,属"未保存"上下文)——smoke 断言的形态就是写真实 .Tests.ps1 再 Invoke-Pester,这正是 AI 实际用 Pester 的形态。Unix pwsh 无 `$env:TEMP`,断言里用 `[System.IO.Path]::GetTempPath()` 跨平台取临时目录。
 - 基线(2026-12-07,本机 Windows 11):python 8/8、node 7/7、bun 8/8、pwsh 10/10。
 - 基线(2026-12-08,lan-ubuntu / lan-linux,SSH 无 GUI):unix 上 `--adapter-tests` 已解禁(8c061ae,测试 worker 走无头直启,不需要终端/X/桌面),python 8/8、node 7/8、bun 8/8、pwsh 10/10(lan-linux);python 在 lan-ubuntu 8/8。
 - **Unix pwsh 冒烟断言注意**:worker 是干净环境,`$env:TEMP` 在 Linux/macOS 的 pwsh 里不设——断言一律用 `[System.IO.Path]::GetTempPath()`(须括号包裹,方法调用在参数位必须 `([System.IO.Path]::GetTempPath())` 形);`cmd /c exit 7` 类原生退出测试须分支 `if ($IsWindows) { cmd ... } else { sh -c "exit 7" }`。
 
 ## 跨机部署(Unix)实测注记(2026-12-07,lan-ubuntu / lan-mac)
 
-三侧统一的 runtime 标准裁定(harness-plugins 主持,2026-12-07)在 splashshell 部署面的落点:
+三侧统一的 runtime 标准裁定(harness-plugins 主持,2026-12-07)在 actshell 部署面的落点:
 
 - **npm 用户级 prefix 采纳**:`~/.npm-global`(`npm config set prefix` + PATH 接线)是 agent 运行基线——无 sudo,`sudo -n` 不可假设;系统 `/usr/lib/node_modules` 只留发行版自带面。Unix 机的 NODE_PATH 指向用户级 prefix 下的 node_modules。
-- **macOS AppleEvent 是硬边界,不是 bug**:SSH 会话无 GUI 会话授权,驱动 Terminal.app 开窗报 -1712(AppleEvent 超时)。splashshell 在 mac 上需要可见控制台时,必须在**桌面登录会话**跑(如 herdr 常驻本地终端 + hc 远控),不假设 SSH 开窗。
+- **macOS AppleEvent 是硬边界,不是 bug**:SSH 会话无 GUI 会话授权,驱动 Terminal.app 开窗报 -1712(AppleEvent 超时)。actshell 在 mac 上需要可见控制台时,必须在**桌面登录会话**跑(如 herdr 常驻本地终端 + hc 远控),不假设 SSH 开窗。
 - **dotnet 用户级 tarball 是官方源基准的例外条款**:官方不发布 SDK 的包管理器源(只有 runtime),`~/.dotnet` tarball 即官方形态。
 - **Unix 上 `--adapter-tests` 整体 SKIP**(上游只实现了 Windows worker 路径):Unix 冒烟走 MCP stdio 直连驱动(见本机 smoke-drive 形态),或上游化该 runner 的 Unix 路径。
 - **桌面机的 SSH 会话无 DISPLAY**:`$DISPLAY` 空不代表 headless——显式 `DISPLAY=:0`(或 Xvfb)可让终端模拟器在真实/虚拟 X 会话里开窗。
@@ -60,8 +60,8 @@ jshell 冒烟采用 **frohoff/ysoserial(9.1k★)的核心原语**做防御性反
 git clone --depth 1 https://github.com/frohoff/ysoserial.git /tmp/ysoserial
 cd /tmp/ysoserial/src/main/java/ysoserial
 javac -d build Serializer.java Deserializer.java
-mkdir -p ~/AppData/Local/splashshell-deps/ysoserial   # Unix: ~/.local/share/splashshell-deps/ysoserial
-jar cf ~/AppData/Local/splashshell-deps/ysoserial/ysoserial-core.jar -C build .
+mkdir -p ~/AppData/Local/actshell-deps/ysoserial   # Unix: ~/.local/share/actshell-deps/ysoserial
+jar cf ~/AppData/Local/actshell-deps/ysoserial/ysoserial-core.jar -C build .
 ```
 
 然后按本机路径改 `smoke/jshell.yaml` 的 `CLASSPATH`(jshell 直接读该环境变量,覆盖保持纯 YAML)。

@@ -1,6 +1,6 @@
-using SplashShell.Services.Adapters;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Contract tests for the adapter loader: verifies that every embedded
@@ -60,8 +60,8 @@ public static class AdapterLoaderTests
         {
             Assert(!string.IsNullOrEmpty(pwsh.IntegrationScript),
                 "pwsh: integration_script block is present");
-            Assert(pwsh.IntegrationScript?.Contains("__SplashShellInjected") == true,
-                "pwsh: integration_script contains __SplashShellInjected guard");
+            Assert(pwsh.IntegrationScript?.Contains("__ActShellInjected") == true,
+                "pwsh: integration_script contains __ActShellInjected guard");
             Assert(pwsh.IntegrationScript?.Contains("PreCommandLookupAction") == true,
                 "pwsh: integration_script contains PreCommandLookupAction hook");
             Assert(pwsh.Init.HookType == "precommand_lookup_action",
@@ -148,7 +148,7 @@ public static class AdapterLoaderTests
         // External loading: write a YAML to a temp directory and verify
         // AdapterLoader.LoadFromDirectory picks it up with its
         // integration_script populated from an inline block.
-        var tempDir = Path.Combine(Path.GetTempPath(), $"splashshell-adapter-test-{Guid.NewGuid():N}");
+        var tempDir = Path.Combine(Path.GetTempPath(), $"actshell-adapter-test-{Guid.NewGuid():N}");
         try
         {
             Directory.CreateDirectory(tempDir);
@@ -247,20 +247,20 @@ capabilities:
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
 
-        // --- External directory resolution (SPLASHSHELL_ADAPTERS_DIR /
+        // --- External directory resolution (ACTSHELL_ADAPTERS_DIR /
         // --adapters-dir): precedence chain mirrors IPython's
         // --ipython-dir > IPYTHONDIR > ~/.ipython (docs/source/development/config.rst).
-        var savedEnv = Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR");
+        var savedEnv = Environment.GetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR");
         try
         {
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", null);
             AdapterRegistry.SetExternalDirectoryOverride(null);
             Assert(!AdapterRegistry.HasCustomExternalDirectory,
                 "external dir: default state reports no customization");
             Assert(AdapterRegistry.ExternalDirectory == AdapterRegistry.DefaultExternalDirectory,
-                "external dir: no env/arg → default ~/.splashshell/adapters");
+                "external dir: no env/arg → default ~/.actshell/adapters");
 
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", Path.Combine(Path.GetTempPath(), "spa-env-test"));
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", Path.Combine(Path.GetTempPath(), "spa-env-test"));
             Assert(AdapterRegistry.HasCustomExternalDirectory,
                 "external dir: env var set reports customization");
             Assert(AdapterRegistry.ExternalDirectory == Path.Combine(Path.GetTempPath(), "spa-env-test"),
@@ -270,13 +270,13 @@ capabilities:
             Assert(AdapterRegistry.ExternalDirectory == Path.Combine(Path.GetTempPath(), "spa-arg-test"),
                 "external dir: explicit argument wins over env var");
 
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", null);
             Assert(AdapterRegistry.HasCustomExternalDirectory,
                 "external dir: argument-only customization is reported");
         }
         finally
         {
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", savedEnv);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", savedEnv);
             AdapterRegistry.SetExternalDirectoryOverride(null);
         }
 
@@ -288,7 +288,7 @@ capabilities:
         try
         {
             var missingCustom = Path.Combine(Path.GetTempPath(), $"spa-missing-{Guid.NewGuid():N}");
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", missingCustom);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", missingCustom);
             var sw = new StringWriter();
             Console.SetError(sw);
             var missingResult = AdapterLoader.LoadFromDirectory(AdapterRegistry.ExternalDirectory);
@@ -299,7 +299,7 @@ capabilities:
 
             sw.GetStringBuilder().Clear();
             AdapterRegistry.SetExternalDirectoryOverride(null);
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", null);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", null);
             var defaultMissing = Path.Combine(Path.GetTempPath(), $"spa-default-missing-{Guid.NewGuid():N}");
             var sw2 = new StringWriter();
             Console.SetError(sw2);
@@ -310,38 +310,38 @@ capabilities:
         finally
         {
             Console.SetError(stderrOrig);
-            Environment.SetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR", savedEnv);
+            Environment.SetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR", savedEnv);
         }
 
-        // --- SPLASHSHELL_PRELOAD mechanism gates: every script-backed
+        // --- ACTSHELL_PRELOAD mechanism gates: every script-backed
         // runtime family must keep the env-driven preloader. Content
         // assertions follow the repo's own precedent for integration
-        // scripts (the pwsh __SplashShellInjected guard above) — they
+        // scripts (the pwsh __ActShellInjected guard above) — they
         // catch an accidental mechanism removal during refactors; live
         // behavior is exercised by --adapter-tests + the e2e flow.
         var py = registry.Find("python");
-        Assert(py?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true,
-            "python: integration script reads SPLASHSHELL_PRELOAD");
+        Assert(py?.IntegrationScript?.Contains("ACTSHELL_PRELOAD") == true,
+            "python: integration script reads ACTSHELL_PRELOAD");
         Assert(py?.IntegrationScript?.Contains("import_module") == true,
             "python: preloader uses importlib.import_module (dotted submodule binding)");
 
         foreach (var name in new[] { "node", "bun" })
         {
             var js = registry.Find(name);
-            Assert(js?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true,
-                $"{name}: integration script reads SPLASHSHELL_PRELOAD");
+            Assert(js?.IntegrationScript?.Contains("ACTSHELL_PRELOAD") == true,
+                $"{name}: integration script reads ACTSHELL_PRELOAD");
             Assert(js?.IntegrationScript?.Contains("server.context[") == true,
                 $"{name}: preloader binds onto server.context (REPL resolution surface)");
         }
 
-        var pwshPreload = pwsh?.IntegrationScript?.Contains("SPLASHSHELL_PRELOAD") == true
+        var pwshPreload = pwsh?.IntegrationScript?.Contains("ACTSHELL_PRELOAD") == true
             && pwsh?.IntegrationScript?.Contains("Import-Module") == true;
         Assert(pwshPreload == true,
-            "pwsh: integration script preloads via SPLASHSHELL_PRELOAD + Import-Module");
+            "pwsh: integration script preloads via ACTSHELL_PRELOAD + Import-Module");
 
         // Config surface: the embedded python adapter carries its env block
         // (PYTHON_BASIC_REPL & co.) through to the model — the same
-        // process.env channel users set SPLASHSHELL_PRELOAD through in an
+        // process.env channel users set ACTSHELL_PRELOAD through in an
         // external override.
         Assert(py?.Process.Env != null && py.Process.Env.ContainsKey("PYTHON_BASIC_REPL"),
             "python: process.env block round-trips into the model (preload config channel)");

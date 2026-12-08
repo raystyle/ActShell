@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Text;
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Unit tests for <see cref="VtLiteState"/>'s streaming Feed() entry,

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SplashShell.Tools;
+namespace ActShell.Tools;
 
 /// <summary>
 /// File metadata captured during detection. Used by FileTools so writes

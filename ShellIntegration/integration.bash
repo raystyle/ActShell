@@ -1,12 +1,12 @@
-# splashshell shell integration for bash
+# actshell shell integration for bash
 # Injects OSC 633 escape sequences for command lifecycle tracking.
-# Sourced automatically by splashshell console worker.
+# Sourced automatically by actshell console worker.
 
 # Guard against double-sourcing
-if [[ "$__SPLASHSHELL_INJECTED" == "1" ]]; then
+if [[ "$__ACTSHELL_INJECTED" == "1" ]]; then
     return
 fi
-__SPLASHSHELL_INJECTED=1
+__ACTSHELL_INJECTED=1
 
 # Save original PROMPT_COMMAND
 __rp_original_prompt_command="$PROMPT_COMMAND"
@@ -52,10 +52,10 @@ __rp_precmd() {
 #   PS0 is cleaner (single expansion-time hook, no recursion risk) but
 #   was only added in bash 4.4. macOS ships /bin/bash at 3.2 (last GPLv2
 #   release Apple is willing to bundle), where PS0 is silently ignored
-#   — producing a splashshell worker that emits OSC D/P/A but never OSC C,
+#   — producing a actshell worker that emits OSC D/P/A but never OSC C,
 #   which leaves the tracker's resolve-on-PromptStart gate permanently
 #   unmet and every AI command hitting the full execute timeout. DEBUG
-#   works back to bash 2.x so this path covers every bash splashshell can
+#   works back to bash 2.x so this path covers every bash actshell can
 #   plausibly run against.
 #
 # `set -T` (functrace) is intentionally NOT enabled: we want DEBUG to

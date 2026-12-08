@@ -1,9 +1,9 @@
-# SplashShell — 面向 AI 协同驾驶的 REPL 共享 MCP
+# ActShell — 面向 AI 协同驾驶的 REPL 共享 MCP
 
-**一个真正保持会话存活的 REPL 共享 MCP 服务器。** Shell、Python、Node、Bun、调试器——凡是你会开一个 REPL 窗口的东西,splashshell 都能让它在 MCP 工具调用之间持续存活,并且在真实的终端窗口里可见、可亲自输入。AI 看不到你输入的机密,你看得见 AI 跑的每条命令。
+**一个真正保持会话存活的 REPL 共享 MCP 服务器。** Shell、Python、Node、Bun、调试器——凡是你会开一个 REPL 窗口的东西,actshell 都能让它在 MCP 工具调用之间持续存活,并且在真实的终端窗口里可见、可亲自输入。AI 看不到你输入的机密,你看得见 AI 跑的每条命令。
 
 > [!NOTE]
-> **raystyle fork**(基于 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell)),版本线 `0.15.1-ray.1+`。fork 增强:bun 适配器、node/python/bun REPL 历史持久化、`SPLASHSHELL_PRELOAD` 四运行时预载、自定义适配器目录(`SPLASHSHELL_ADAPTERS_DIR` / `--adapters-dir`)、Unix PTY 四连修复(CLOEXEC/信号面/OSC/平台常量)、macOS fork+TIOCSCTTY 授予 ctty、Unix headless 测试解禁。**纯二进制 stdio 分发,不发布 npm 包**。
+> **ActShell**(CodeAct + Shell)——源自 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell) 的 raystyle fork,`0.16.0+`。fork 增强:bun 适配器、node/python/bun REPL 历史持久化、`ACTSHELL_PRELOAD` 四运行时预载、自定义适配器目录(`ACTSHELL_ADAPTERS_DIR` / `--adapters-dir`)、Unix PTY 四连修复(CLOEXEC/信号面/OSC/平台常量)、macOS fork+TIOCSCTTY 授予 ctty、Unix headless 测试解禁。**纯二进制 stdio 分发,不发布 npm 包**。
 
 ---
 
@@ -13,9 +13,9 @@
 
 | 平台 | 构建工具链 | 产物 | 已验证环境 |
 |---|---|---|---|
-| **Windows x64** | .NET SDK 9+(Windows 上裸 `dotnet publish` 缺 MSVC 时用 `Build.ps1`,它自动补 vswhere 进 PATH) | `dist/splashshell.exe`(~15 MB,NativeAOT 单文件) | Win11,ConPTY + 命名管道,主目标 |
-| **Linux x64** | .NET SDK 9+(`~/.dotnet` 用户级即可) | `dist/splashshell` | Ubuntu(桌面 + 纯 SSH 无 GUI headless 均验证) |
-| **macOS arm64** | .NET SDK 9+(用户级 `~/.dotnet`) | `dist/splashshell` | macOS 26,Terminal.app 桌面会话 + launchctl asuser headless 均验证 |
+| **Windows x64** | .NET SDK 9+(Windows 上裸 `dotnet publish` 缺 MSVC 时用 `Build.ps1`,它自动补 vswhere 进 PATH) | `dist/actshell.exe`(~15 MB,NativeAOT 单文件) | Win11,ConPTY + 命名管道,主目标 |
+| **Linux x64** | .NET SDK 9+(`~/.dotnet` 用户级即可) | `dist/actshell` | Ubuntu(桌面 + 纯 SSH 无 GUI headless 均验证) |
+| **macOS arm64** | .NET SDK 9+(用户级 `~/.dotnet`) | `dist/actshell` | macOS 26,Terminal.app 桌面会话 + launchctl asuser headless 均验证 |
 
 **适配器运行时(按用的适配器装,不装则该适配器显示 `not found in PATH`):**
 
@@ -43,8 +43,8 @@
 ### 1. 构建
 
 ```bash
-git clone https://github.com/raystyle/SplashShell.git
-cd SplashShell
+git clone https://github.com/raystyle/ActShell.git
+cd ActShell
 dotnet publish -c Release -r win-x64 -o ./dist     # Linux: -r linux-x64;macOS: -r osx-arm64
 ```
 
@@ -52,7 +52,7 @@ dotnet publish -c Release -r win-x64 -o ./dist     # Linux: -r linux-x64;macOS: 
 
 ### 2. 项目内加载测试
 
-仓库根目录自带 [.mcp.json](.mcp.json),`command` 用相对路径指向 `dist/splashshell`(`.exe`):在本仓库里起 Claude Code 会话即自动加载(首次请求批准项目级 MCP)。`dist/` 不入库,新 clone 必须先构建,否则 MCP 服务器起不来。
+仓库根目录自带 [.mcp.json](.mcp.json),`command` 用相对路径指向 `dist/actshell`(`.exe`):在本仓库里起 Claude Code 会话即自动加载(首次请求批准项目级 MCP)。`dist/` 不入库,新 clone 必须先构建,否则 MCP 服务器起不来。
 
 ### 3. 部署到稳定路径并注册客户端
 
@@ -60,16 +60,16 @@ dotnet publish -c Release -r win-x64 -o ./dist     # Linux: -r linux-x64;macOS: 
 
 ```bash
 # Windows
-mkdir "$env:LOCALAPPDATA\Programs\splashshell-fork" -Force
-Copy-Item .\dist\splashshell.exe "$env:LOCALAPPDATA\Programs\splashshell-fork\"
+mkdir "$env:LOCALAPPDATA\Programs\actshell-fork" -Force
+Copy-Item .\dist\actshell.exe "$env:LOCALAPPDATA\Programs\actshell-fork\"
 # Linux / macOS
-mkdir -p ~/.local/bin && cp dist/splashshell ~/.local/bin/
+mkdir -p ~/.local/bin && cp dist/actshell ~/.local/bin/
 ```
 
 **Claude Code**(user 作用域;JSON 反斜杠转义):
 
 ```bash
-claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\Programs\\splashshell-fork\\splashshell.exe"}'
+claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\Programs\\actshell-fork\\actshell.exe"}'
 ```
 
 <details>
@@ -78,7 +78,7 @@ claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\
 `%APPDATA%\Claude\claude_desktop_config.json`:
 
 ```json
-{ "mcpServers": { "splash": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\splashshell-fork\\splashshell.exe" } } }
+{ "mcpServers": { "splash": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\actshell-fork\\actshell.exe" } } }
 ```
 
 </details>
@@ -87,13 +87,13 @@ claude mcp add-json splash -s user '{"command":"C:\\Users\\you\\AppData\\Local\\
 <summary>OpenCode</summary>
 
 ```bash
-opencode mcp add splash -- /绝对/路径/splashshell
+opencode mcp add splash -- /绝对/路径/actshell
 ```
 
 项目内 `opencode.json`:
 
 ```json
-{ "mcp": { "splash": { "type": "local", "command": ["/绝对/路径/splashshell"], "timeout": 180000 } } }
+{ "mcp": { "splash": { "type": "local", "command": ["/绝对/路径/actshell"], "timeout": 180000 } } }
 ```
 
 OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_command` 上限 170 秒)。
@@ -102,9 +102,9 @@ OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_
 
 ### 4. 重建与升级
 
-- `Build.ps1` / 重建会杀掉运行中的 splashshell(MCP proxy 与 worker 控制台),进行中的会话断开——重启客户端会话即重连;控制台 worker 独立存活,REPL 状态不丢(孤儿管道 re-claim)。
+- `Build.ps1` / 重建会杀掉运行中的 actshell(MCP proxy 与 worker 控制台),进行中的会话断开——重启客户端会话即重连;控制台 worker 独立存活,REPL 状态不丢(孤儿管道 re-claim)。
 - 升级稳定路径:构建 → 停旧进程 → 拷贝覆盖(运行中的 exe 被锁,直接覆盖失败)。
-- **预编译二进制**:推 `ray-v*` tag 触发 CI(fork-release.yml)在 GitHub Releases 挂三平台产物,也可从 [Releases 页](https://github.com/raystyle/SplashShell/releases)直接下载。
+- **预编译二进制**:推 `act-v*` tag 触发 CI(fork-release.yml)在 GitHub Releases 挂三平台产物,也可从 [Releases 页](https://github.com/raystyle/ActShell/releases)直接下载。
 
 > 构建、三层测试(单元 / 适配器契约 / CodeAct 冒烟矩阵)、Unix 平台坑位速查、发布流程——见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
@@ -120,21 +120,21 @@ OpenCode 默认 60 秒掐断工具调用,必须设 `"timeout": 180000`(`execute_
 process:
   inherit_environment: true
   env:
-    SPLASHSHELL_PRELOAD: "polars as pl, pandas as pd"
+    ACTSHELL_PRELOAD: "polars as pl, pandas as pd"
 ```
 
 四家运行时同机制:python(`import_module`)、node/bun(`require()` 绑 REPL context)、pwsh(`Import-Module`,Az.* 预载免 30–70 秒冷导入)。jshell 走纯 YAML(CLASSPATH)。
 
 **预加载规则**:逗号分隔,`module [as alias]` 形式;**只接受模块名,不是任意代码**;点分子模块绑定子模块本身(`scipy.stats as st` 绑 `scipy.stats`);失败(未装)只打 stderr 提示,REPL 照常启动。
 
-**自定义适配器目录**:`~/.splashshell/adapters/`(Windows 上 `%USERPROFILE%\.splashshell\adapters`),同名 YAML 覆盖内嵌适配器,无需重编译。可整体改指:
+**自定义适配器目录**:`~/.actshell/adapters/`(Windows 上 `%USERPROFILE%\.actshell\adapters`),同名 YAML 覆盖内嵌适配器,无需重编译。可整体改指:
 
-- 环境变量 `SPLASHSHELL_ADAPTERS_DIR`(proxy 会显式传给 worker,两边一致)
+- 环境变量 `ACTSHELL_ADAPTERS_DIR`(proxy 会显式传给 worker,两边一致)
 - CLI 参数 `--adapters-dir <path>`(单次测试)
 
-优先级:`--adapters-dir` > `SPLASHSHELL_ADAPTERS_DIR` > 默认。目录缺失打一行 WARNING 后回退内嵌。
+优先级:`--adapters-dir` > `ACTSHELL_ADAPTERS_DIR` > 默认。目录缺失打一行 WARNING 后回退内嵌。
 
-**覆盖示例(python + polars 预载)**:`~/.splashshell/adapters/python.yaml` 的 `process` 段:
+**覆盖示例(python + polars 预载)**:`~/.actshell/adapters/python.yaml` 的 `process` 段:
 
 ```yaml
 process:
@@ -142,7 +142,7 @@ process:
     - /home/you/.ai-venv/bin/python    # Unix venv 首位(可选)
   inherit_environment: true
   env:
-    SPLASHSHELL_PRELOAD: "polars as pl"
+    ACTSHELL_PRELOAD: "polars as pl"
 ```
 
 适配器 schema 全量见 [adapters/SCHEMA.md](adapters/SCHEMA.md)。
@@ -159,7 +159,7 @@ process:
 
 ## 上游关系
 
-fork 独有改动记在 [CHANGELOG.md](CHANGELOG.md) 的 `-ray.N` 条目;`npm/` 与 `.github/workflows/release.yml` 保持上游原样(不发包、不推 tag,维持 merge 干净)。从上游 npm 包迁移:直接按上文构建部署即可(旧包 `npm rm -g splashshell` 清理)。
+上游是 [yotsuda/SplashShell](https://github.com/yotsuda/SplashShell);fork 独有改动记在 [CHANGELOG.md](CHANGELOG.md)(历史 `-ray.N` 条目,`0.16.0` 起 ActShell 条目)。`npm/` 打包与上游 `release.yml`(Azure 签名 + npm 发布)已随改名移除——本仓库只走二进制 + GitHub Release。从上游 npm 包迁移:直接按上文构建部署即可(旧包 `npm rm -g splashshell` 清理);旧 `~/.splashshell/adapters/` 自定义 YAML 移到 `~/.actshell/adapters/`。
 
 ## 许可证
 

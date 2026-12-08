@@ -1,7 +1,7 @@
 using System.Text;
-using SplashShell.Tools;
+using ActShell.Tools;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Tests for FileTools encoding detection + newline preservation. Covers the
@@ -26,7 +26,7 @@ public static class FileToolsTests
         // on some arg orderings. Registering twice is a no-op.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-        var tmpRoot = Path.Combine(Path.GetTempPath(), $"splashshell-filetools-tests-{Guid.NewGuid():N}");
+        var tmpRoot = Path.Combine(Path.GetTempPath(), $"actshell-filetools-tests-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tmpRoot);
 
         try
@@ -404,7 +404,7 @@ public static class FileToolsTests
                 if (OperatingSystem.IsWindows())
                 {
                     // Through the tools themselves: nothing is created on the current drive.
-                    var probeDir = "\\splashshell-nodrive-" + Guid.NewGuid().ToString("N");
+                    var probeDir = "\\actshell-nodrive-" + Guid.NewGuid().ToString("N");
                     var probe = probeDir + "\\x.txt";
                     try
                     {

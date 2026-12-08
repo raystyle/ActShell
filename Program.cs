@@ -2,13 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
-using SplashShell.Services;
-using SplashShell.Services.Adapters;
-using SplashShell.Tools;
+using ActShell.Services;
+using ActShell.Services.Adapters;
+using ActShell.Tools;
 using System.Reflection;
 using System.Text;
 
-namespace SplashShell;
+namespace ActShell;
 
 public class Program
 {
@@ -22,7 +22,7 @@ public class Program
         {
             var asm = Assembly.GetExecutingAssembly();
             var info = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
-            Console.WriteLine($"splashshell {info?.InformationalVersion ?? "unknown"}");
+            Console.WriteLine($"actshell {info?.InformationalVersion ?? "unknown"}");
             return;
         }
         if (args.Contains("--help") || args.Contains("-h"))
@@ -37,10 +37,10 @@ public class Program
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
         // --adapters-dir: override the external adapter directory for this
-        // process (precedence over SPLASHSHELL_ADAPTERS_DIR). The proxy sets
+        // process (precedence over ACTSHELL_ADAPTERS_DIR). The proxy sets
         // this when spawning workers so both sides resolve the same
         // directory; a bare CLI invocation uses it to test a custom
-        // adapter set: splashshell --list-adapters --adapters-dir <path>.
+        // adapter set: actshell --list-adapters --adapters-dir <path>.
         int adaptersDirIdx = Array.IndexOf(args, "--adapters-dir");
         if (adaptersDirIdx >= 0 && adaptersDirIdx + 1 < args.Length)
         {
@@ -66,11 +66,11 @@ public class Program
         // Split the report:
         //   - User-actionable issues (parse errors / collisions that
         //     involve an EXTERNAL YAML the user dropped in
-        //     ~/.splashshell/adapters) still print as WARNING, because the
+        //     ~/.actshell/adapters) still print as WARNING, because the
         //     user is the only one who can fix them and silently
         //     swallowing the failure leaves them confused about why
         //     their override isn't working.
-        //   - Embedded-only failures (splashshell bugs the user cannot fix)
+        //   - Embedded-only failures (actshell bugs the user cannot fix)
         //     and routine info (the "N loaded (...)" roll-up,
         //     overrides) stay off the wire. AI consumers that need the
         //     full picture call the list_adapters MCP tool, whose
@@ -96,11 +96,11 @@ public class Program
         if (!isSilentMode)
         {
             var level = adapterReport.HasErrors ? "WARNING" : "info";
-            Console.Error.WriteLine($"[splashshell adapters {level}] {adapterReport.Summary()}");
+            Console.Error.WriteLine($"[actshell adapters {level}] {adapterReport.Summary()}");
         }
         else if (adapterReport.HasUserActionableIssues)
         {
-            Console.Error.WriteLine($"[splashshell adapters WARNING] {adapterReport.UserActionableSummary()}");
+            Console.Error.WriteLine($"[actshell adapters WARNING] {adapterReport.UserActionableSummary()}");
         }
 
         // --console mode: run as ConPTY console worker process
@@ -113,7 +113,7 @@ public class Program
 
         // --list-adapters: print what the registry loaded and exit.
         // Useful for debugging missing/stale external adapters under
-        // ~/.splashshell/adapters and for verifying an adapter override is
+        // ~/.actshell/adapters and for verifying an adapter override is
         // actually taking effect.
         if (args.Contains("--list-adapters"))
         {
@@ -208,12 +208,12 @@ public class Program
         // No args → MCP stdio server. Any other arg combination that
         // reaches here is unrecognized; silently entering MCP server
         // mode would block on stdin waiting for JSON-RPC and look like
-        // a hang to the human typing `splashshell --some-typo`. Reject up
+        // a hang to the human typing `actshell --some-typo`. Reject up
         // front with a clear message + non-zero exit so a typo or an
         // unknown flag fails fast instead of freezing the terminal.
         if (args.Length > 0)
         {
-            Console.Error.WriteLine($"splashshell: unrecognized argument(s): {string.Join(" ", args)}");
+            Console.Error.WriteLine($"actshell: unrecognized argument(s): {string.Join(" ", args)}");
             PrintUsage(Console.Error);
             Environment.Exit(2);
             return;
@@ -252,7 +252,7 @@ public class Program
 
     private static void PrintUsage(TextWriter writer)
     {
-        writer.WriteLine("Usage: splashshell [option]");
+        writer.WriteLine("Usage: actshell [option]");
         writer.WriteLine();
         writer.WriteLine("Modes (mutually exclusive):");
         writer.WriteLine("  (no args)            run as MCP stdio server (default)");
@@ -265,16 +265,16 @@ public class Program
         writer.WriteLine("  --spill-tests        run the Windows-only spill integration suite");
         writer.WriteLine("  --list-adapters      print loaded adapter registry and exit");
         writer.WriteLine("  --adapters-dir <path>  load external adapters from <path> instead of");
-        writer.WriteLine("                       ~/.splashshell/adapters (or $SPLASHSHELL_ADAPTERS_DIR)");
+        writer.WriteLine("                       ~/.actshell/adapters (or $ACTSHELL_ADAPTERS_DIR)");
         writer.WriteLine("  --version, -v        print version and exit");
         writer.WriteLine("  --help, -h           print this usage and exit");
     }
 
     private static void PrintAdapterList(
-        SplashShell.Services.Adapters.AdapterRegistry registry,
-        SplashShell.Services.Adapters.AdapterRegistry.LoadReport report)
+        ActShell.Services.Adapters.AdapterRegistry registry,
+        ActShell.Services.Adapters.AdapterRegistry.LoadReport report)
     {
-        Console.WriteLine($"splashshell — {registry.Count} adapter(s) loaded");
+        Console.WriteLine($"actshell — {registry.Count} adapter(s) loaded");
         Console.WriteLine();
 
         foreach (var adapter in registry.All.OrderBy(a => a.Name, StringComparer.Ordinal))
@@ -322,8 +322,8 @@ public class Program
             Console.WriteLine();
         }
 
-        Console.WriteLine($"External adapter directory: {SplashShell.Services.Adapters.AdapterRegistry.DefaultExternalDirectory}");
-        Console.WriteLine(Directory.Exists(SplashShell.Services.Adapters.AdapterRegistry.DefaultExternalDirectory)
+        Console.WriteLine($"External adapter directory: {ActShell.Services.Adapters.AdapterRegistry.DefaultExternalDirectory}");
+        Console.WriteLine(Directory.Exists(ActShell.Services.Adapters.AdapterRegistry.DefaultExternalDirectory)
             ? "  (exists — YAMLs here override embedded adapters of the same name)"
             : "  (not present — drop YAMLs here to override embedded adapters)");
     }

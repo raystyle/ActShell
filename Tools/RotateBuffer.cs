@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace SplashShell.Tools;
+namespace ActShell.Tools;
 
 /// <summary>
 /// Fixed-capacity rotating buffer. Old elements are automatically overwritten.

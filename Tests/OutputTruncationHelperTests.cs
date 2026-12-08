@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Unit tests for <see cref="OutputTruncationHelper"/>. The helper is the
@@ -33,7 +33,7 @@ public static class OutputTruncationHelperTests
     private const int NewlineScanLimit = 200;
     private const int MaxFileAgeMinutes = 120;
 
-    private const string SpillDir = @"C:\fake-temp\splashshell.output";
+    private const string SpillDir = @"C:\fake-temp\actshell.output";
     private const string TempRoot = @"C:\fake-temp";
 
     public static void Run()
@@ -189,16 +189,16 @@ public static class OutputTruncationHelperTests
             var helper = new OutputTruncationHelper(fs, clock, SpillDir);
 
             // 30 min old — fresh; should survive.
-            var fresh = Path.Combine(SpillDir, "splashshell_output_fresh.txt");
+            var fresh = Path.Combine(SpillDir, "actshell_output_fresh.txt");
             fs.PutFile(fresh, "fresh", now.AddMinutes(-30));
             // 119 min old — just under the cutoff; should survive.
-            var edge = Path.Combine(SpillDir, "splashshell_output_edge.txt");
+            var edge = Path.Combine(SpillDir, "actshell_output_edge.txt");
             fs.PutFile(edge, "edge", now.AddMinutes(-(MaxFileAgeMinutes - 1)));
             // 200 min old — past the cutoff; should be deleted.
-            var stale = Path.Combine(SpillDir, "splashshell_output_stale.txt");
+            var stale = Path.Combine(SpillDir, "actshell_output_stale.txt");
             fs.PutFile(stale, "stale", now.AddMinutes(-200));
             // Non-matching prefix ("other") — cleanup's SpillFileGlob
-            // only matches splashshell_output_*.txt, so this file survives
+            // only matches actshell_output_*.txt, so this file survives
             // regardless of age. Regression guard against deleting
             // unrelated temp files in the same directory.
             var alien = Path.Combine(SpillDir, "other_file.txt");
@@ -221,8 +221,8 @@ public static class OutputTruncationHelperTests
             var fs = new FakeFileSystem();
             var helper = new OutputTruncationHelper(fs, clock, SpillDir);
 
-            var live = Path.Combine(SpillDir, "splashshell_output_live.txt");
-            var dead = Path.Combine(SpillDir, "splashshell_output_dead.txt");
+            var live = Path.Combine(SpillDir, "actshell_output_live.txt");
+            var dead = Path.Combine(SpillDir, "actshell_output_dead.txt");
             fs.PutFile(live, "live", now.AddMinutes(-500));  // older than cutoff
             fs.PutFile(dead, "dead", now.AddMinutes(-500));  // older than cutoff
 
@@ -251,7 +251,7 @@ public static class OutputTruncationHelperTests
             // via _liveSpillPaths because an undrained cache entry still
             // references it. The old save-path sweep would have deleted
             // this file the moment the next Process() ran.
-            var leasedAged = Path.Combine(SpillDir, "splashshell_output_leased_aged.txt");
+            var leasedAged = Path.Combine(SpillDir, "actshell_output_leased_aged.txt");
             fs.PutFile(leasedAged, "leased content", now.AddMinutes(-500));
 
             // Drive a second oversized Process to trigger the save path.
@@ -294,7 +294,7 @@ public static class OutputTruncationHelperTests
             // leftover state from other tests can't pollute the assertions.
             var testDir = Path.Combine(
                 Path.GetTempPath(),
-                "splashshell.output.test." + Guid.NewGuid().ToString("N"));
+                "actshell.output.test." + Guid.NewGuid().ToString("N"));
 
             try
             {
@@ -327,7 +327,7 @@ public static class OutputTruncationHelperTests
                 // a user who accidentally chmod 755'd the dir.
                 var legacyDir = Path.Combine(
                     Path.GetTempPath(),
-                    "splashshell.output.legacy." + Guid.NewGuid().ToString("N"));
+                    "actshell.output.legacy." + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(legacyDir);
                 File.SetUnixFileMode(legacyDir,
                     UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
@@ -397,7 +397,7 @@ public static class OutputTruncationHelperTests
 
         public IEnumerable<string> EnumerateFiles(string directory, string searchPattern)
         {
-            // Very small glob support — enough for "splashshell_output_*.txt".
+            // Very small glob support — enough for "actshell_output_*.txt".
             // Prefix and suffix are separated by '*', so split and match
             // boundary substrings. If the pattern is something else the
             // test would show it; keep the impl obvious so a regression

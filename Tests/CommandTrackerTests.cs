@@ -1,6 +1,6 @@
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Unit tests for CommandTracker.
@@ -214,17 +214,17 @@ public class CommandTrackerTests
             // Now simulate the real command actually running, which will
             // deliver OSC C + output + OSC D + OSC A in proper order.
             t.HandleEvent(Evt(OscParser.OscEventType.CommandExecuted));
-            t.FeedOutput("C:\\MyProj\\splashshell\n");
+            t.FeedOutput("C:\\MyProj\\actshell\n");
             t.HandleEvent(Evt(OscParser.OscEventType.CommandFinished, exit: 0));
-            t.HandleEvent(Evt(OscParser.OscEventType.Cwd, cwd: "C:\\MyProj\\splashshell"));
+            t.HandleEvent(Evt(OscParser.OscEventType.Cwd, cwd: "C:\\MyProj\\actshell"));
             t.HandleEvent(Evt(OscParser.OscEventType.PromptStart));
 
             Assert(task.IsCompletedSuccessfully, "real OSC C/D/A resolves the task");
             var snap = task.Result;
             var output = Cleaned(snap);
             Assert(!output.Contains("Reason"), "reason banner is NOT in captured output");
-            Assert(output.Contains("C:\\MyProj\\splashshell"), "real command output is captured");
-            Assert(snap.Cwd == "C:\\MyProj\\splashshell", "post-command cwd is reported");
+            Assert(output.Contains("C:\\MyProj\\actshell"), "real command output is captured");
+            Assert(snap.Cwd == "C:\\MyProj\\actshell", "post-command cwd is reported");
         }
 
         // Test 9: recent-output ring buffer captures output from AI commands,

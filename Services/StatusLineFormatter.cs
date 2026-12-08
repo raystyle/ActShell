@@ -1,7 +1,7 @@
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
-/// Single source of truth for the status-line format that splashshell
+/// Single source of truth for the status-line format that actshell
 /// prepends to every execute_command / wait_for_completion /
 /// cached-drain response. Invoked from two sites:
 ///

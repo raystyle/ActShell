@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Light VT-100 / ECMA-48 interpreter — a fixed-viewport terminal emulator

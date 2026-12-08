@@ -9,7 +9,7 @@ description: >
   the prompt string at each command boundary. Multi-line commands are
   delivered via the same tempfile path Python uses, with a server.eval
   helper that handles const/let/class scoping correctly.
-  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  It honors the ACTSHELL_PRELOAD environment variable (comma-
   separated "module [as alias]", configured via the adapter YAML's
   process.env block): each module is require()d onto the REPL context
   before the first prompt, best-effort per entry.
@@ -26,10 +26,10 @@ process:
   command_template: '"{shell_path}" {init_invocation}'
   inherit_environment: true
   env:
-    SPLASHSHELL_PRELOAD: "lodash as _, dayjs"
+    ACTSHELL_PRELOAD: "lodash as _, dayjs"
     NODE_PATH: "C:/Users/ray/AppData/Roaming/npm/node_modules"
     # Quiet Node's experimental warnings so the OSC pipeline stays
-    # clean and splashshell's input-echo stripper doesn't have surprise
+    # clean and actshell's input-echo stripper doesn't have surprise
     # diagnostic noise to deal with.
     NODE_NO_WARNINGS: "1"
   encoding: utf-8
@@ -51,7 +51,7 @@ init:
   hook_type: prompt_variable        # displayPrompt + setPrompt swap
   delivery: launch_command
   tempfile:
-    prefix: .splashshell-integration-
+    prefix: .actshell-integration-
     extension: .js
   init_invocation_template: '"{tempfile_path}"'
   script_resource: integration.js
@@ -80,17 +80,17 @@ output:
 input:
   line_ending: "\r"
   multiline_detect: none
-  # Multi-line bodies are written to a .splashshell-exec-*.js tempfile and
-  # invoked via the async _splashshell_exec_file helper. The `await` in the
+  # Multi-line bodies are written to a .actshell-exec-*.js tempfile and
+  # invoked via the async _actshell_exec_file helper. The `await` in the
   # invocation pauses the REPL on the returned Promise so server.eval
-  # can finish before splashshell's tracker resolves on the next prompt —
+  # can finish before actshell's tracker resolves on the next prompt —
   # without it, the tracker would race the eval callback.
   multiline_delivery: tempfile
   tempfile:
-    prefix: .splashshell-exec-
+    prefix: .actshell-exec-
     extension: .js
-    path_template: "{temp_dir}/.splashshell-exec-{pid}-{guid}.js"
-    invocation_template: 'await _splashshell_exec_file(String.raw`{path}`)'
+    path_template: "{temp_dir}/.actshell-exec-{pid}-{guid}.js"
+    invocation_template: 'await _actshell_exec_file(String.raw`{path}`)'
   chunk_delay_ms: 0
 
 signals:
@@ -152,8 +152,8 @@ tests:
 
   - name: "stateful: var persists across commands"
     setup_sequence:
-      - eval: "global.SPLASHSHELL_TEST = 'persist-ok'"
-    eval: "global.SPLASHSHELL_TEST"
+      - eval: "global.ACTSHELL_TEST = 'persist-ok'"
+    eval: "global.ACTSHELL_TEST"
     expect: 'persist-ok'
 
   - name: "top-level await resolves"

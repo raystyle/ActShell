@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Slice-reader-driven cleaner that turns a raw
@@ -102,8 +102,8 @@ internal static class CommandOutputFinalizer
         renderer.Feed(raw.AsSpan());
         var rendered = renderer.Render();
         // Multi-line AI commands run from a generated script, so shells name
-        // that script in their diagnostics (`bash: /tmp/splashshell-exec-…sh:
-        // line 3: …`, pwsh ConciseView `Get-Item: C:\…\.splashshell-exec-…ps1:5`).
+        // that script in their diagnostics (`bash: /tmp/actshell-exec-…sh:
+        // line 3: …`, pwsh ConciseView `Get-Item: C:\…\.actshell-exec-…ps1:5`).
         // Replace only the path: the rest of the line is often the only
         // error message, and data that carries the path stays intact.
         rendered = ReplaceTempfilePaths(rendered);
@@ -138,11 +138,11 @@ internal static class CommandOutputFinalizer
     // print (/tmp/…, /mnt/c/…, /c/Users/…, 8.3 names, JSON-escaped `\\`).
     private static readonly Regex TempfilePath = new(
         "(?:" + Regex.Escape(Path.GetTempPath())
-            + @"|(?:[A-Za-z]:[\\/]|/)[^\s:""'<>|]*?)\.?splashshell-exec-\d+-[0-9a-fA-F]+\.(?:ps1|cmd|sh)",
+            + @"|(?:[A-Za-z]:[\\/]|/)[^\s:""'<>|]*?)\.?actshell-exec-\d+-[0-9a-fA-F]+\.(?:ps1|cmd|sh)",
         RegexOptions.Compiled);
 
     internal static string ReplaceTempfilePaths(string text)
-        => text.Contains("splashshell-exec-", StringComparison.Ordinal)
+        => text.Contains("actshell-exec-", StringComparison.Ordinal)
             ? TempfilePath.Replace(text, TempfilePlaceholder)
             : text;
 

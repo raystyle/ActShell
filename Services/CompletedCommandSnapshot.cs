@@ -1,4 +1,4 @@
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Lightweight record emitted by <see cref="CommandTracker"/> when an

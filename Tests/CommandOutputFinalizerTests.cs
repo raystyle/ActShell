@@ -1,6 +1,6 @@
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Unit tests for <see cref="CommandOutputFinalizer"/> and its companion
@@ -239,7 +239,7 @@ public static class CommandOutputFinalizerTests
         // real-terminal CR semantics (cursor reset, no row clear), a
         // shorter rewrite leaves the prior tail visible — same as what
         // the human sees on the live console. Verified empirically
-        // against Git Bash via splashshell MCP (commit 7951cc3 follow-up).
+        // against Git Bash via actshell MCP (commit 7951cc3 follow-up).
         // Programs that intend to fully redraw a line emit `\r\x1b[K`
         // or `\x1b[2K\r`; bare \r alone is a positioning instruction.
         {
@@ -563,19 +563,19 @@ public static class CommandOutputFinalizerTests
         const string P = CommandOutputFinalizer.TempfilePlaceholder;
 
         AssertTempfile("json",
-            """{"Marker":"probe","Path":"C:\\Temp\\.splashshell-exec-123-abcdef.ps1","Value":22}""",
+            """{"Marker":"probe","Path":"C:\\Temp\\.actshell-exec-123-abcdef.ps1","Value":22}""",
             $$"""{"Marker":"probe","Path":"{{P}}","Value":22}""");
         AssertTempfile("windows-data",
-            "before\nsome text C:\\Temp\\.splashshell-exec-123-abcdef.ps1 is data\nafter",
+            "before\nsome text C:\\Temp\\.actshell-exec-123-abcdef.ps1 is data\nafter",
             $"before\nsome text {P} is data\nafter");
         AssertTempfile("posix-data",
-            "before\nsome text /tmp/.splashshell-exec-123-abcdef.sh is data\nafter",
+            "before\nsome text /tmp/.actshell-exec-123-abcdef.sh is data\nafter",
             $"before\nsome text {P} is data\nafter");
 
         // PowerShell ConciseView: the line number still points into the
         // command body, and the Line block carries the diagnostic.
         AssertTempfile("pwsh",
-            "Get-Item: C:\\Users\\u\\AppData\\Local\\Temp\\.splashshell-exec-12345-abcdef0123.ps1:5\n"
+            "Get-Item: C:\\Users\\u\\AppData\\Local\\Temp\\.actshell-exec-12345-abcdef0123.ps1:5\n"
                 + "Line |\n"
                 + "   5 | Get-Item C:\\nope\n"
                 + "     | ~~~~~~~~~~~~~~~~\n"
@@ -588,24 +588,24 @@ public static class CommandOutputFinalizerTests
 
         // The real temp directory, which may contain spaces.
         AssertTempfile("temp-dir",
-            $"Get-Item: {Path.GetTempPath()}.splashshell-exec-1-ab.ps1:5",
+            $"Get-Item: {Path.GetTempPath()}.actshell-exec-1-ab.ps1:5",
             $"Get-Item: {P}:5");
 
         // bash (WSL) — the message after the path is the only error text.
         AssertTempfile("bash",
-            "bash: /tmp/splashshell-exec-12345-abcdef0123.sh: line 3: nope: command not found\nreal tail line",
+            "bash: /tmp/actshell-exec-12345-abcdef0123.sh: line 3: nope: command not found\nreal tail line",
             $"bash: {P}: line 3: nope: command not found\nreal tail line");
         AssertTempfile("bash-mnt",
-            "bash: /mnt/c/Users/u/AppData/Local/Temp/splashshell-exec-12345-abcdef0123.sh: line 1: x: command not found",
+            "bash: /mnt/c/Users/u/AppData/Local/Temp/actshell-exec-12345-abcdef0123.sh: line 1: x: command not found",
             $"bash: {P}: line 1: x: command not found");
 
         // cmd.exe — .cmd extension + Windows-native path.
         AssertTempfile("cmd",
-            "C:\\Temp\\splashshell-exec-12345-abcdef.cmd was not expected at this time.\nafter",
+            "C:\\Temp\\actshell-exec-12345-abcdef.cmd was not expected at this time.\nafter",
             $"{P} was not expected at this time.\nafter");
 
         AssertTempfile("middle",
-            "line before\nsome text C:\\tmp\\splashshell-exec-1-abc.ps1:7 in middle\nline after",
+            "line before\nsome text C:\\tmp\\actshell-exec-1-abc.ps1:7 in middle\nline after",
             $"line before\nsome text {P}:7 in middle\nline after");
 
         // Other script paths are preserved as well.

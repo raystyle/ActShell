@@ -1,4 +1,4 @@
-namespace SplashShell.Services.Adapters;
+namespace ActShell.Services.Adapters;
 
 /// <summary>
 /// Immutable in-memory registry of loaded adapters, keyed by canonical name
@@ -47,14 +47,14 @@ public sealed class AdapterRegistry
     /// <summary>
     /// External adapter directory actually used for loading: an explicit
     /// --adapters-dir argument (set by the proxy when spawning workers, see
-    /// ProcessLauncher) &gt; the SPLASHSHELL_ADAPTERS_DIR environment variable
-    /// &gt; the default ~/.splashshell/adapters. User-dropped YAMLs here
+    /// ProcessLauncher) &gt; the ACTSHELL_ADAPTERS_DIR environment variable
+    /// &gt; the default ~/.actshell/adapters. User-dropped YAMLs here
     /// override embedded adapters of the same name, so a user iterating on a
-    /// local adapter doesn't need to rebuild splashshell.
+    /// local adapter doesn't need to rebuild actshell.
     /// </summary>
     public static string ExternalDirectory =>
         _externalDirectoryOverride
-        ?? Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR")
+        ?? Environment.GetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR")
         ?? DefaultExternalDirectory;
 
     private static string? _externalDirectoryOverride;
@@ -62,15 +62,15 @@ public sealed class AdapterRegistry
     /// <summary>True when the external directory was customized via env var or argument.</summary>
     public static bool HasCustomExternalDirectory =>
         _externalDirectoryOverride != null
-        || Environment.GetEnvironmentVariable("SPLASHSHELL_ADAPTERS_DIR") is not null;
+        || Environment.GetEnvironmentVariable("ACTSHELL_ADAPTERS_DIR") is not null;
 
     /// <summary>
-    /// Default external adapter directory: ~/.splashshell/adapters.
+    /// Default external adapter directory: ~/.actshell/adapters.
     /// </summary>
     public static string DefaultExternalDirectory =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".splashshell",
+            ".actshell",
             "adapters");
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed class AdapterRegistry
         => _externalDirectoryOverride = directory;
 
     /// <summary>
-    /// Load all adapters shipped with the splashshell binary. Parse errors for
+    /// Load all adapters shipped with the actshell binary. Parse errors for
     /// individual adapters are surfaced via the returned LoadReport, not
     /// thrown.
     /// </summary>
@@ -139,9 +139,9 @@ public sealed class AdapterRegistry
                     {
                         // A collision is user-actionable whenever an external
                         // YAML is involved on either side: the user dropped
-                        // the duplicate in ~/.splashshell/adapters and can fix it
+                        // the duplicate in ~/.actshell/adapters and can fix it
                         // by renaming or removing. Pure embedded-vs-embedded
-                        // collisions can only happen on a broken splashshell
+                        // collisions can only happen on a broken actshell
                         // build, so the user cannot fix them — keep those
                         // AI-facing via list_adapters only.
                         bool userActionable =
@@ -227,7 +227,7 @@ public sealed class AdapterRegistry
     /// is true when a file in the user's external adapter directory is
     /// involved on at least one side of the clash — the user can fix it
     /// by renaming or removing that YAML. Pure embedded-vs-embedded
-    /// collisions cannot happen in a correctly shipped splashshell build, so
+    /// collisions cannot happen in a correctly shipped actshell build, so
     /// those are flagged false and kept off the silent-mode stderr.
     /// </summary>
     public record Collision(bool IsUserActionable, string Message);
@@ -242,10 +242,10 @@ public sealed class AdapterRegistry
 
         /// <summary>
         /// True when at least one parse error or collision involves an
-        /// external YAML (the user's own ~/.splashshell/adapters file).
+        /// external YAML (the user's own ~/.actshell/adapters file).
         /// Those are the issues the user can act on, so silent-mode
         /// (MCP server / worker) emits only this subset on stderr —
-        /// embedded-only failures are splashshell bugs the user cannot fix,
+        /// embedded-only failures are actshell bugs the user cannot fix,
         /// and firing them at every AI prompt is noise with no path to
         /// resolution. The AI can still inspect everything via the
         /// list_adapters MCP tool.

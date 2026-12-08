@@ -2,9 +2,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
-using static SplashShell.Services.Win32Native;
+using static ActShell.Services.Win32Native;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Windows ConPTY (Pseudo Console) P/Invoke wrapper.
@@ -188,7 +188,7 @@ public static class ConPty
         bool inheritEnvironment,
         IReadOnlyDictionary<string, string>? envOverrides)
     {
-        var pipeName = $@"\\.\pipe\splashshell-{Environment.ProcessId}-{Guid.NewGuid():N}";
+        var pipeName = $@"\\.\pipe\actshell-{Environment.ProcessId}-{Guid.NewGuid():N}";
 
         // Create server-side Named Pipes
         var inPipeName = pipeName + "-in";

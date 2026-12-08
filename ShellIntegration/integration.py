@@ -1,5 +1,5 @@
-# splashshell Python REPL integration — installs OSC 633 emission into sys.ps1
-# so splashshell can track command boundaries the same way it does for pwsh / bash.
+# actshell Python REPL integration — installs OSC 633 emission into sys.ps1
+# so actshell can track command boundaries the same way it does for pwsh / bash.
 #
 # Event sequence per command (after the first prompt):
 #   >>> user types something → Enter →
@@ -7,7 +7,7 @@
 #   output is written to stdout →
 #   the prompt re-renders by calling str(sys.ps1) →
 #   our __str__ returns "OSC D;0  OSC P;Cwd=...  OSC A  >>> " →
-#   splashshell's OscParser sees the markers and resolves the command.
+#   actshell's OscParser sees the markers and resolves the command.
 #
 # No OSC B / OSC C — Python has no stdlib-level pre-input hook, and we
 # paper over the missing "command started" marker by having the worker
@@ -17,7 +17,7 @@
 #
 # Exit codes: Python REPL has no per-expression exit code, so OSC D
 # always carries 0. Exceptions print a traceback to stderr but the
-# prompt still comes back, which is how splashshell detects completion.
+# prompt still comes back, which is how actshell detects completion.
 #
 # Command history: the C-level interactive loop (plain `python -i`)
 # exposes no Python-level hook for submitted lines — audit "compile"
@@ -49,7 +49,7 @@ _sp_last_cwd = None
 _sp_first_prompt = True
 
 
-class _SplashShellPS1:
+class _ActShellPS1:
     """sys.ps1 replacement — Python re-evaluates str(sys.ps1) on every
     prompt render when the object isn't a plain str, so __str__ becomes
     our per-prompt hook. See sys.ps1 docs:
@@ -94,7 +94,7 @@ class _SplashShellPS1:
         return ">>> "
 
 
-class _SplashShellPS2:
+class _ActShellPS2:
     """Continuation prompt ('... '). No markers — continuation lines are
     part of a multi-line input, not command boundaries."""
 
@@ -102,8 +102,8 @@ class _SplashShellPS2:
         return "... "
 
 
-sys.ps1 = _SplashShellPS1()
-sys.ps2 = _SplashShellPS2()
+sys.ps1 = _ActShellPS1()
+sys.ps2 = _ActShellPS2()
 
 
 # --- command history persistence ---
@@ -115,8 +115,8 @@ def _sp_append_history(entry):
     if not entry:
         return
     # The tempfile invocation line is plumbing, not history — the body
-    # is recorded by _splashshell_exec_file below.
-    if entry.startswith("_splashshell_exec_file("):
+    # is recorded by _actshell_exec_file below.
+    if entry.startswith("_actshell_exec_file("):
         return
     try:
         with open(_sp_history_path, "a", encoding="utf-8") as f:
@@ -125,19 +125,19 @@ def _sp_append_history(entry):
         pass
 
 
-class _SplashShellConsole(_code.InteractiveConsole):
+class _ActShellConsole(_code.InteractiveConsole):
     def push(self, line):
         _sp_append_history(line)
         return super().push(line)
 
 
-def _splashshell_exec_file(path):
-    """Exec a splashshell-written tempfile in the REPL's __main__ scope, then
-    delete it. Used by splashshell's multi-line command delivery path:
+def _actshell_exec_file(path):
+    """Exec a actshell-written tempfile in the REPL's __main__ scope, then
+    delete it. Used by actshell's multi-line command delivery path:
     instead of typing a def/class/if block into the REPL (which the
-    parser-based REPL would need a trailing blank line to close), splashshell
+    parser-based REPL would need a trailing blank line to close), actshell
     writes the whole block to a tempfile and sends
-    _splashshell_exec_file(r"...") as a single-line call. Definitions leak
+    _actshell_exec_file(r"...") as a single-line call. Definitions leak
     into the REPL namespace because we pass globals() as the exec
     namespace — same as if the user had typed them directly. The body is
     appended to history here (one entry per block).
@@ -156,7 +156,7 @@ def _splashshell_exec_file(path):
             pass
 
 
-# Self-delete the tempfile so a long-running splashshell process doesn't
+# Self-delete the tempfile so a long-running actshell process doesn't
 # leave stale integration files scattered across TEMP. On Windows,
 # Python has already closed the file by the time this line runs (the
 # script is read into memory and compiled before execution begins).
@@ -165,13 +165,13 @@ try:
 except Exception:
     pass
 
-# Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+# Generic preloader driven by the ACTSHELL_PRELOAD environment
 # variable (set via the adapter YAML's process.env block — no script
 # edit needed to change what gets preloaded). Format: comma-separated
 # "module [as alias]" entries, e.g. "polars as pl, pandas as pd".
 # Best-effort: a module that isn't installed prints a stderr note and
 # the REPL comes up with the rest of the list loaded.
-_preload_raw = os.environ.get("SPLASHSHELL_PRELOAD", "")
+_preload_raw = os.environ.get("ACTSHELL_PRELOAD", "")
 for _spec in (_s.strip() for _s in _preload_raw.split(",")):
     if not _spec:
         continue
@@ -185,18 +185,18 @@ for _spec in (_s.strip() for _s in _preload_raw.split(",")):
         # wrong object.
         globals()[_alias] = _import_module(_mod_name)
     except Exception as _e:  # noqa: BLE001 (preload must never kill the REPL)
-        print(f"[splashshell] preload skipped: {_spec}: {_e}", file=sys.stderr)
+        print(f"[actshell] preload skipped: {_spec}: {_e}", file=sys.stderr)
 
 # Take over the interactive loop. globals() is __main__'s dict — the same
 # namespace the C loop would evaluate user lines in — so state persists
 # exactly as with a plain `python -i`. locals=globals() keeps the takeover
 # loop evaluating user lines in __main__'s namespace — the same namespace
-# _splashshell_exec_file and everything defined in this script live in;
+# _actshell_exec_file and everything defined in this script live in;
 # with locals=None the console gets its own dict and the tempfile
 # invocation line can't see the helper. SystemExit from exit() escapes
 # interact(); the C-level loop of `python -i` swallows SystemExit, so
 # hard-exit here instead of falling through to a duplicate prompt.
-_sp_console = _SplashShellConsole(locals=globals())
+_sp_console = _ActShellConsole(locals=globals())
 try:
     _sp_console.interact(banner="", exitmsg="")
 except SystemExit:

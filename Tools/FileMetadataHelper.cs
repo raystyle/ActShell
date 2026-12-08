@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace SplashShell.Tools;
+namespace ActShell.Tools;
 
 /// <summary>
 /// File metadata detection helper. Ported from PowerShell.MCP

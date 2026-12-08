@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
-using SplashShell.Services.Adapters;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Walks an adapter's <see cref="ModeSpec"/> graph against a snapshot
@@ -28,7 +28,7 @@ public static class ModeDetector
 {
     // Adapter-supplied detect/primary patterns are external input. Cap
     // per-match runtime so a pathological pattern in a user-dropped
-    // ~/.splashshell/adapters/*.yaml can't pin the worker on every prompt.
+    // ~/.actshell/adapters/*.yaml can't pin the worker on every prompt.
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
     // Detect runs in a per-command poll loop, so building a fresh Regex

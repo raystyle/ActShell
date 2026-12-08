@@ -1,7 +1,7 @@
-using SplashShell.Services;
-using SplashShell.Services.Adapters;
+using ActShell.Services;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 public static class ModeDetectorTests
 {

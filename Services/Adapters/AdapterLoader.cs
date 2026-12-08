@@ -2,11 +2,11 @@ using System.Reflection;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
-namespace SplashShell.Services.Adapters;
+namespace ActShell.Services.Adapters;
 
 /// <summary>
-/// Loads splashshell adapter YAML files (schema v1) into Adapter instances.
-/// Adapter YAMLs ship as embedded resources under SplashShell.adapters.*.yaml.
+/// Loads actshell adapter YAML files (schema v1) into Adapter instances.
+/// Adapter YAMLs ship as embedded resources under ActShell.adapters.*.yaml.
 ///
 /// Uses StaticDeserializerBuilder + AdapterStaticContext so deserialization
 /// is AOT-safe. Switching back to the reflection-based DeserializerBuilder
@@ -41,7 +41,7 @@ public static class AdapterLoader
 
         if (adapter.Schema != SupportedSchemaVersion)
             throw new InvalidOperationException(
-                $"Adapter '{sourceName}' declares schema v{adapter.Schema}, but this splashshell build supports v{SupportedSchemaVersion}.");
+                $"Adapter '{sourceName}' declares schema v{adapter.Schema}, but this actshell build supports v{SupportedSchemaVersion}.");
 
         if (string.IsNullOrEmpty(adapter.Name))
             throw new InvalidOperationException($"Adapter '{sourceName}' has empty 'name' field");
@@ -60,7 +60,7 @@ public static class AdapterLoader
     /// After parsing, resolves adapter.IntegrationScript: if the YAML did
     /// not provide an inline `integration_script:` block, falls back to
     /// loading the embedded resource named by `init.script_resource`
-    /// (e.g. "integration.ps1" -> SplashShell.ShellIntegration.integration.ps1).
+    /// (e.g. "integration.ps1" -> ActShell.ShellIntegration.integration.ps1).
     /// This keeps ShellIntegration/*.{ps1,bash,zsh} as the single source
     /// of truth for shell integration scripts and lets adapters reference
     /// them by name without duplicating their content.
@@ -73,7 +73,7 @@ public static class AdapterLoader
 
         foreach (var resourceName in assembly.GetManifestResourceNames())
         {
-            if (!resourceName.StartsWith("SplashShell.adapters.", StringComparison.Ordinal))
+            if (!resourceName.StartsWith("ActShell.adapters.", StringComparison.Ordinal))
                 continue;
             if (!resourceName.EndsWith(".yaml", StringComparison.Ordinal))
                 continue;
@@ -99,8 +99,8 @@ public static class AdapterLoader
 
     /// <summary>
     /// Load all adapter YAMLs directly from a filesystem directory. Used for
-    /// user-contributed adapters under ~/.splashshell/adapters/ — the user drops
-    /// a YAML there, splashshell picks it up on the next startup, no rebuild.
+    /// user-contributed adapters under ~/.actshell/adapters/ — the user drops
+    /// a YAML there, actshell picks it up on the next startup, no rebuild.
     ///
     /// Missing directory is a no-op (empty result, no error). Individual
     /// YAML parse failures are collected per file rather than aborting the
@@ -119,13 +119,13 @@ public static class AdapterLoader
         if (!Directory.Exists(directory))
         {
             // Only a *customized* missing directory gets a note — the default
-            // ~/.splashshell/adapters not existing is the normal fresh-install
+            // ~/.actshell/adapters not existing is the normal fresh-install
             // state. Jupyter's equivalent lesson (#318): an env-var override
             // that silently falls back is undiscoverable; one stderr line
             // makes the misconfiguration visible to whoever set the variable.
             if (AdapterRegistry.HasCustomExternalDirectory)
                 Console.Error.WriteLine(
-                    $"[splashshell adapters WARNING] external adapter directory '{directory}' does not exist; using embedded adapters only");
+                    $"[actshell adapters WARNING] external adapter directory '{directory}' does not exist; using embedded adapters only");
             return new LoadResult(adapters, errors);
         }
 
@@ -155,9 +155,9 @@ public static class AdapterLoader
     ///      during Parse) → no-op here.
     ///   2. script_resource: resolved relative to externalDir (for
     ///      external adapters, enables a self-contained YAML + script
-    ///      pair in ~/.splashshell/adapters/).
+    ///      pair in ~/.actshell/adapters/).
     ///   3. script_resource: resolved as an embedded resource under
-    ///      SplashShell.ShellIntegration.* (for external adapters overriding
+    ///      ActShell.ShellIntegration.* (for external adapters overriding
     ///      a built-in shell while still using its integration script).
     /// Throws InvalidOperationException if script_resource is set but
     /// neither the external file nor the embedded resource exists.
@@ -181,7 +181,7 @@ public static class AdapterLoader
             }
         }
 
-        var fullResourceName = $"SplashShell.ShellIntegration.{resourceRef}";
+        var fullResourceName = $"ActShell.ShellIntegration.{resourceRef}";
         using var stream = assembly.GetManifestResourceStream(fullResourceName);
         if (stream == null)
         {
@@ -205,7 +205,7 @@ public static class AdapterLoader
     /// is carried through so downstream callers (LoadReport consumers,
     /// silent-mode stderr gates) can split user-actionable failures
     /// (external YAML the user dropped) from internal ones (embedded
-    /// YAML compiled into the binary — a splashshell bug the user can't fix).
+    /// YAML compiled into the binary — a actshell bug the user can't fix).
     /// </summary>
     public record ParseError(AdapterSource Source, string Resource, string Error);
 

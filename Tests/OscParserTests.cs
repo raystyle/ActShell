@@ -1,6 +1,6 @@
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 public class OscParserTests
 {
@@ -65,7 +65,7 @@ public class OscParserTests
         }
 
         // Tests 3b-3j: OSC 633 extension payloads (E / L / R / T) —
-        // splashshell's PowerShell-only extensions. The parser handles each
+        // actshell's PowerShell-only extensions. The parser handles each
         // identically at the framing level; the per-event field is
         // populated from the payload. Driven through AssertOscExt so
         // the shape (event-count + type + value assertion) is declared

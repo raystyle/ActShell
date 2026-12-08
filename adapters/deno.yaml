@@ -122,8 +122,8 @@ tests:
 
   - name: "state: const persists across commands"
     setup_sequence:
-      - eval: "const splashshellTest = 100"
-    eval: "splashshellTest + 1"
+      - eval: "const actshellTest = 100"
+    eval: "actshellTest + 1"
     expect: '^101$'
 
   - name: "top-level await resolves"

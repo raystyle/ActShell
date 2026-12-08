@@ -1,6 +1,6 @@
 # 开发与测试
 
-面向 splashshell 的贡献者与适配器开发者。安装部署见 [README.md](../README.md)。
+面向 actshell 的贡献者与适配器开发者。安装部署见 [README.md](../README.md)。
 
 ## 构建
 
@@ -19,7 +19,7 @@
 ### 1. 单元测试
 
 ```bash
-dist/splashshell --test
+dist/actshell --test
 ```
 
 基线:Windows 85/85(含适配器加载、OSC 解析、路由矩阵、文件工具等)。
@@ -27,9 +27,9 @@ dist/splashshell --test
 ### 2. 适配器契约测试
 
 ```bash
-dist/splashshell --adapter-tests [--only <name>]
-dist/splashshell --probe-adapters    # 轻量探针,只跑 probe.eval
-dist/splashshell --list-adapters     # 打印注册表状态
+dist/actshell --adapter-tests [--only <name>]
+dist/actshell --probe-adapters    # 轻量探针,只跑 probe.eval
+dist/actshell --list-adapters     # 打印注册表状态
 ```
 
 对真实解释器跑各适配器 YAML 声明的 `tests:` 块。**Unix 上 headless 可跑**(8c061ae):测试 worker 无头直启,不需要终端模拟器 / X / GUI / 桌面会话——CI 和纯 SSH 机器直接跑。这是 Unix PTY bug 曾躲过的环境,现在有测试门把守。
@@ -38,10 +38,10 @@ FAIL 时原因行打印在 FAIL 之上(launch 失败 / pipe 超时 / busy / 输�
 
 ### 3. CodeAct 冒烟矩阵
 
-[smoke/](../smoke/) 目录:每运行时一个外部覆盖 YAML(`SPLASHSHELL_PRELOAD` 预载 + smoke 断言),验证"适配器 + 真实第三方库"的端到端链路。
+[smoke/](../smoke/) 目录:每运行时一个外部覆盖 YAML(`ACTSHELL_PRELOAD` 预载 + smoke 断言),验证"适配器 + 真实第三方库"的端到端链路。
 
 ```bash
-SPLASHSHELL_ADAPTERS_DIR=~/smoke-remote dist/splashshell --adapter-tests --only python
+ACTSHELL_ADAPTERS_DIR=~/smoke-remote dist/actshell --adapter-tests --only python
 ```
 
 **新机器本地化清单**(从 `smoke/*.yaml` 拷出后按机器改):
@@ -63,21 +63,21 @@ SPLASHSHELL_ADAPTERS_DIR=~/smoke-remote dist/splashshell --adapter-tests --only 
 ### 验收要点
 
 - 新控制台首次 `execute_command` 被 first-use 保护拒绝(报告 live cwd 后要求重发)——设计行为,重发即执行。
-- worker 日志按控制台 PID 落盘(`%TEMP%/splashshell-worker-{PID}.log`,Unix 等价临时目录),含原始 PTY 字节(RAW 行)——排查任何适配器问题先读它。
+- worker 日志按控制台 PID 落盘(`%TEMP%/actshell-worker-{PID}.log`,Unix 等价临时目录),含原始 PTY 字节(RAW 行)——排查任何适配器问题先读它。
 - macOS 诊断三件套:`sample <pid>` 看栈、`lsof -p <pid>` 看 fd 拓扑(master/slave 配对、ctty)、`ps -o tty=` 为 `??` 即无 controlling terminal 的直接信号。
 
 ## 调试
 
 ### Worker 日志
 
-每个 worker 按会话写日志,捕获 AI 命令期间的原始 PTY 字节、适配器层事件(OSC 标记、正则提示符匹配、续行转义)及每次 `send_input` 调用。文件名 PID 与控制台显示名编号一致(`#41456 Peony` → `splashshell-worker-41456.log`)。
+每个 worker 按会话写日志,捕获 AI 命令期间的原始 PTY 字节、适配器层事件(OSC 标记、正则提示符匹配、续行转义)及每次 `send_input` 调用。文件名 PID 与控制台显示名编号一致(`#41456 Peony` → `actshell-worker-41456.log`)。
 
 ### CLI 模式
 
-- `splashshell --list-adapters`——注册表状态(来源、解析路径、加载问题)
-- `splashshell --adapter-tests [--only <name>]`——契约测试
-- `splashshell --probe-adapters`——轻量探针
-- `splashshell --adapters-dir <path>`——测试自定义适配器目录,不必改环境变量
+- `actshell --list-adapters`——注册表状态(来源、解析路径、加载问题)
+- `actshell --adapter-tests [--only <name>]`——契约测试
+- `actshell --probe-adapters`——轻量探针
+- `actshell --adapters-dir <path>`——测试自定义适配器目录,不必改环境变量
 
 ### Unix 平台坑位速查(全部踩过)
 
@@ -94,11 +94,11 @@ SPLASHSHELL_ADAPTERS_DIR=~/smoke-remote dist/splashshell --adapter-tests --only 
 
 ## 发布
 
-fork 发布走 [fork-release.yml](../.github/workflows/fork-release.yml):推 `ray-v*` tag → CI 编译三平台 NativeAOT → 每平台先过 unit 测试 → 校验 tag 与 csproj `<Version>` 一致 → 抽 CHANGELOG 对应段做 release notes → GitHub Release 挂三个二进制。不发 npm、不签名(上游的 Azure 证书与 npm token 均不引用);上游风格的 `v*` tag 不会触发本管线。
+发布走 [fork-release.yml](../.github/workflows/fork-release.yml):推 `act-v*` tag → CI 编译三平台 NativeAOT → 每平台先过 unit 测试 → 校验 tag 与 csproj `<Version>` 一致 → 抽 CHANGELOG 对应段做 release notes → GitHub Release 挂三个二进制。不发 npm、不签名;上游风格的 `v*` tag 不会触发本管线(改名前的 `ray-v*` 历史同理,不触发)。
 
 发版步骤:
 
-1. 更新 `splashshell.csproj` `<Version>`(如 `0.15.1-ray.2`)与 `CHANGELOG.md` 对应 `## [0.15.1-ray.2]` 段
+1. 更新 `actshell.csproj` `<Version>`(如 `0.16.1`)与 `CHANGELOG.md` 对应 `## [0.16.1]` 段
 2. commit + push
-3. `git tag ray-v0.15.1-ray.2 && git push origin ray-v0.15.1-ray.2`
+3. `git tag act-v0.16.1 && git push origin act-v0.16.1`
 4. CI 跑完,Release 挂在 GitHub Releases 页

@@ -1,4 +1,4 @@
-// splashshell Bun REPL integration — Bun implements Node's repl module,
+// actshell Bun REPL integration — Bun implements Node's repl module,
 // so this mirrors ShellIntegration/integration.js: monkey-patch
 // displayPrompt to emit OSC 633 bytes before the visible "> ".
 //
@@ -24,23 +24,23 @@ const ESC = "\x1b";
 const BEL = "\x07";
 const osc = (code) => `${ESC}]633;${code}${BEL}`;
 
-let _splashshellFirstPrompt = true;
-let _splashshellLastCwd = null;
+let _actshellFirstPrompt = true;
+let _actshellLastCwd = null;
 
-function _splashshellOscPrefix() {
+function _actshellOscPrefix() {
     const parts = [];
-    if (!_splashshellFirstPrompt) {
+    if (!_actshellFirstPrompt) {
         // Bun's REPL doesn't surface a per-expression exit code, so emit
         // D;0 unconditionally — same convention as node / python.
         parts.push(osc("D;0"));
     }
-    _splashshellFirstPrompt = false;
+    _actshellFirstPrompt = false;
 
     let cwd;
     try { cwd = process.cwd(); } catch { cwd = null; }
-    if (cwd && cwd !== _splashshellLastCwd) {
+    if (cwd && cwd !== _actshellLastCwd) {
         parts.push(osc("P;Cwd=" + cwd));
-        _splashshellLastCwd = cwd;
+        _actshellLastCwd = cwd;
     }
 
     parts.push(osc("A"));
@@ -56,19 +56,19 @@ const server = repl.start({
     ignoreUndefined: false,
 });
 
-// Fire the very first PromptStart event manually so splashshell's worker
+// Fire the very first PromptStart event manually so actshell's worker
 // observes it and flips _ready (the constructor's first displayPrompt ran
 // with the plain prompt before this line executed). OSC is zero-width —
 // it doesn't disturb the cursor readline just positioned.
-process.stdout.write(_splashshellOscPrefix());
+process.stdout.write(_actshellOscPrefix());
 
-const _splashshellOriginalDisplayPrompt = server.displayPrompt.bind(server);
+const _actshellOriginalDisplayPrompt = server.displayPrompt.bind(server);
 server.displayPrompt = function (preserveCursor) {
     // Emit OSC BEFORE the visible prompt so OSC A caps the command-output
     // window right before "> " — otherwise the prompt leaks into every
     // MCP response.
-    process.stdout.write(_splashshellOscPrefix());
-    return _splashshellOriginalDisplayPrompt(preserveCursor);
+    process.stdout.write(_actshellOscPrefix());
+    return _actshellOriginalDisplayPrompt(preserveCursor);
 };
 
 // Bun's node:repl port parses input as plain JavaScript — TypeScript
@@ -83,15 +83,15 @@ server.displayPrompt = function (preserveCursor) {
 // dropped as dead code by the bundler pass and the completion value
 // comes back undefined — end TS bodies in a call or binary
 // expression ("x + 0", "fn(x)", "JSON.stringify(x)") to keep the value.
-const _splashshellOriginalEval = server.eval.bind(server);
-const _splashshellTranspiler = new Bun.Transpiler({ loader: "tsx" });
+const _actshellOriginalEval = server.eval.bind(server);
+const _actshellTranspiler = new Bun.Transpiler({ loader: "tsx" });
 server.eval = function (code, context, filename, callback) {
-    _splashshellAppendHistory(code);
-    _splashshellOriginalEval(code, context, filename, (err, result) => {
+    _actshellAppendHistory(code);
+    _actshellOriginalEval(code, context, filename, (err, result) => {
         if (err && err instanceof SyntaxError) {
             try {
-                const js = _splashshellTranspiler.transformSync(code);
-                return _splashshellOriginalEval(js, context, filename, callback);
+                const js = _actshellTranspiler.transformSync(code);
+                return _actshellOriginalEval(js, context, filename, callback);
             } catch {
                 return callback(err, undefined);
             }
@@ -102,34 +102,34 @@ server.eval = function (code, context, filename, callback) {
 
 // Persist command history to bun's own ~/.bun_repl_history so up-arrow
 // recall survives across sessions (bun's readline writes this file for
-// hand-typed input, but PTY-injected lines from splashshell bypass its
+// hand-typed input, but PTY-injected lines from actshell bypass its
 // history append — same gap the node adapter documents via
-// history_filter). Skips splashshell's own plumbing (the tempfile
+// history_filter). Skips actshell's own plumbing (the tempfile
 // invocation lines) so the file stays a clean record of what was
 // actually evaluated. Trailing newline is stripped before the check
 // because bun's readline feeds eval the line including its terminator.
 const os = require("os");
-const _splashshellHistoryPath = os.homedir() + "/.bun_repl_history";
-function _splashshellAppendHistory(line) {
+const _actshellHistoryPath = os.homedir() + "/.bun_repl_history";
+function _actshellAppendHistory(line) {
     const entry = line.replace(/[\r\n]+$/, "");
     if (!entry) return;
-    if (entry.startsWith("await _splashshell_exec_file(")) return;
+    if (entry.startsWith("await _actshell_exec_file(")) return;
     try {
-        fs.appendFileSync(_splashshellHistoryPath, entry + "\n");
+        fs.appendFileSync(_actshellHistoryPath, entry + "\n");
     } catch {
         // History persistence is best-effort — never fail the eval for it.
     }
 }
 
-// Multi-line command delivery: splashshell writes the body to a tempfile
-// and sends `await _splashshell_exec_file(String.raw\`path\`)` as one line.
+// Multi-line command delivery: actshell writes the body to a tempfile
+// and sends `await _actshell_exec_file(String.raw\`path\`)` as one line.
 // Re-eval through the patched server.eval (TS stripped on the way in) so
 // top-level const/let/class land in the REPL context the way directly
 // typed input does. The finally block deletes the tempfile so interrupted
 // commands don't leak files. Attached to server.context (the REPL's
 // evaluation context) — bun's REPL resolves identifiers against
 // server.context, not global.
-server.context._splashshell_exec_file = function (p) {
+server.context._actshell_exec_file = function (p) {
     return new Promise((resolve, reject) => {
         let body;
         try {
@@ -151,13 +151,13 @@ server.context._splashshell_exec_file = function (p) {
 // unlink is safe on Windows (and a no-op if the file is already gone).
 try { fs.unlinkSync(__filename); } catch {}
 
-// Generic preloader driven by the SPLASHSHELL_PRELOAD environment
+// Generic preloader driven by the ACTSHELL_PRELOAD environment
 // variable — same convention as integration.js (node) and
 // integration.py (python). Bun's require() resolves node_modules
 // exactly like node's, and TS-only packages work because require goes
 // through bun's transpiler. Bound on server.context (the REPL's
 // resolution surface), best-effort on failure.
-for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
+for (const _spec of (process.env.ACTSHELL_PRELOAD || "").split(",")) {
     const spec = _spec.trim();
     if (!spec) continue;
     let modName = spec, alias = spec;
@@ -169,6 +169,6 @@ for (const _spec of (process.env.SPLASHSHELL_PRELOAD || "").split(",")) {
     try {
         server.context[alias] = require(modName);
     } catch (err) {
-        process.stderr.write(`[splashshell] preload skipped: ${spec}: ${err.message}\n`);
+        process.stderr.write(`[actshell] preload skipped: ${spec}: ${err.message}\n`);
     }
 }

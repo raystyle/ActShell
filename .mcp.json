@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "splashshell": {
-      "command": "dist/splashshell.exe"
+    "actshell": {
+      "command": "dist/actshell.exe"
     }
   }
 }

@@ -3,7 +3,7 @@ name: pwsh
 version: 1.1.0
 description: >
   PowerShell 7+ (and Windows PowerShell 5.1 via `powershell` alias).
-  It honors the SPLASHSHELL_PRELOAD environment variable (comma-
+  It honors the ACTSHELL_PRELOAD environment variable (comma-
   separated "module [as alias]", configured via the adapter YAML's
   process.env block): each module is Import-Module'd into the session
   before the first prompt — preloading Az.* module groups here means the
@@ -19,7 +19,7 @@ process:
   command_template: '"{shell_path}" -NoExit -Command "{init_invocation}"'
   inherit_environment: false
   env:
-    SPLASHSHELL_PRELOAD: "Pester"
+    ACTSHELL_PRELOAD: "Pester"
     POWERSHELL_TELEMETRY_OPTOUT: "1"
   encoding: utf-8
   line_ending: "\r"
@@ -35,7 +35,7 @@ init:
   hook_type: precommand_lookup_action
   delivery: launch_command
   tempfile:
-    prefix: .splashshell-integration-
+    prefix: .actshell-integration-
     extension: .ps1
   init_invocation_template: "Import-Module PSReadLine -ErrorAction SilentlyContinue; . '{tempfile_path}'; Remove-Item '{tempfile_path}' -ErrorAction SilentlyContinue"
   script_resource: integration.ps1
@@ -82,11 +82,11 @@ input:
   # PSReadLine's input line cap.
   multiline_delivery: encoded_scriptblock
   tempfile:
-    prefix: .splashshell-exec-
+    prefix: .actshell-exec-
     extension: .ps1
-    path_template: "{temp_dir}/.splashshell-exec-{pid}-{guid}.ps1"
+    path_template: "{temp_dir}/.actshell-exec-{pid}-{guid}.ps1"
     invocation_template: ". '{path}'; Remove-Item '{path}' -ErrorAction SilentlyContinue"
-    history_filter: '\.splashshell-exec-.*\.ps1'
+    history_filter: '\.actshell-exec-.*\.ps1'
     cleanup_on_start: true
     stale_ttl_hours: 24
 

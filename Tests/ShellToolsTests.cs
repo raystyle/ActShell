@@ -1,6 +1,6 @@
-using SplashShell.Tools;
+using ActShell.Tools;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Tests for ShellTools post-processing helpers — currently only

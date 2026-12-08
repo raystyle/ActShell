@@ -1,8 +1,22 @@
 # Changelog
 
-All notable changes to splashshell (named ripple for v0.8.0–v0.14.1) are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
+All notable changes to actshell (named splashshell for v0.15.1–v0.15.1-ray.1, ripple for v0.8.0–v0.14.1) are documented here. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.16.0] - 2026-12-08
+
+### Changed — renamed to ActShell
+
+**SplashShell → ActShell**(CodeAct + Shell)。Identity-wide rename, no behavior change:
+
+- Binary `splashshell(.exe)` → `actshell(.exe)`; repo `raystyle/SplashShell` → `raystyle/ActShell`(GitHub redirects old URLs); version line starts plain `0.16.0`, release tags are `act-v*`(`-ray.N` suffix retired with the old name; the first tag is `act-v0.16.0`).
+- C# namespaces `SplashShell*` → `ActShell*`(embedded resource names follow: `ActShell.adapters.*`, `ActShell.ShellIntegration.*`).
+- Environment variables `SPLASHSHELL_PRELOAD` → `ACTSHELL_PRELOAD`, `SPLASHSHELL_ADAPTERS_DIR` → `ACTSHELL_ADAPTERS_DIR`(internal worker markers `SPLASHSHELL_EOF`/`SPLASHSHELL_MSH`/`SPLASHSHELL_TEST` likewise).
+- User config dir `~/.splashshell/` → `~/.actshell/`(external adapter overrides live there; move any existing YAMLs).
+- Worker log `actshell-worker-{PID}.log`; named pipes `\\.\pipe\actshell-*`; in-repo `.mcp.json` server key `actshell` pointing at `dist/actshell.exe`.
+
+### Removed — upstream-only distribution machinery
+
+The fork is pure-binary stdio only; carrying upstream's npm/release assets as dead weight ended: `npm/`(npm packaging for the upstream package), `.github/workflows/release.yml`(upstream's Azure-sign + npm-publish pipeline), and `HANDOFF_GARBLING.md` are deleted. `Build.ps1` no longer Authenticode-signs or mirrors the binary into `npm/dist` — it is now a plain stop-and-publish script. Upstream attribution stays in `LICENSE` and this changelog's history.
 
 ### Fixed — Unix PTY spawn (surfaced by the cross-machine smoke matrix on lan-ubuntu/lan-mac)
 

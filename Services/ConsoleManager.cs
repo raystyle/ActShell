@@ -4,9 +4,9 @@ using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
-using SplashShell.Services.Adapters;
+using ActShell.Services.Adapters;
 
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Manages shell console processes via Named Pipe discovery.
@@ -39,8 +39,8 @@ public class ConsoleManager
         (typeof(ConsoleManager).Assembly.GetName().Version ?? new Version(0, 0)).ToString(3);
 
     // Shared memory for category allocation (same pattern as PowerShell.MCP)
-    private static readonly string SharedMemoryFile = Path.Combine(Path.GetTempPath(), "SplashShell.AllocatedConsoleCategories.dat");
-    private const string MutexName = "SplashShell.AllocatedConsoleCategories";
+    private static readonly string SharedMemoryFile = Path.Combine(Path.GetTempPath(), "ActShell.AllocatedConsoleCategories.dat");
+    private const string MutexName = "ActShell.AllocatedConsoleCategories";
     private const int MaxEntries = 64;
     private const int EntrySize = 8;        // 4 bytes PID + 4 bytes category index
     private const int HeaderSize = 8;       // 4 bytes magic + 4 bytes count
@@ -138,7 +138,7 @@ public class ConsoleManager
         // first fresh launch where the user didn't supply an explicit cwd —
         // whatever the shell's own startup picked (typically $HOME) is
         // recorded here and used later when the AI calls start_console
-        // without a cwd argument and splashshell needs to restore the logical
+        // without a cwd argument and actshell needs to restore the logical
         // shell to its "home". Keyed by shell_path, same as ShellCwd.
         // Remains UNKNOWN (missing key) until such a natural fresh launch
         // has happened; design.md §3-B covers the fallback behavior.
@@ -360,7 +360,7 @@ public class ConsoleManager
             }
         }
 
-        // Launch splashshell.exe --console mode with ConPTY.
+        // Launch actshell.exe --console mode with ConPTY.
         // Banner/reason passed as CLI args so the worker can display them before the first prompt.
         int pid = _launcher.LaunchConsoleWorker(ProxyPid, agentId, resolvedShell, cwd, banner, reason);
 
@@ -413,7 +413,7 @@ public class ConsoleManager
         // tool-call window. Callers that ask for longer get a clean
         // preemptive-timeout response at 170s and can keep polling
         // via wait_for_completion. 0 is the "interactive" sentinel —
-        // splashshell flips to cache mode as soon as the pipeline is on the
+        // actshell flips to cache mode as soon as the pipeline is on the
         // PTY so execute_command returns immediately and the drain
         // wrapper salvages the result on the next tool call.
         timeoutSeconds = Math.Clamp(timeoutSeconds, 0, MaxExecuteTimeoutSeconds);
@@ -756,7 +756,7 @@ public class ConsoleManager
 
         // Out-of-band notice attached to the success result, used when we
         // silently corrected for a user-initiated cwd change in the source
-        // console so the AI sees what splashshell did on its behalf.
+        // console so the AI sees what actshell did on its behalf.
         string? routingNotice = null;
 
         if (isSwitching && sourceCwd != null && sameShellFamily)
@@ -873,7 +873,7 @@ public class ConsoleManager
             // a source console reach this branch with sourceCwd == null.
             // For those cases probe the *target* console's cwd directly so
             // the refuse message always carries it — the AI's confidence
-            // on the retry shouldn't depend on whether splashshell happened to
+            // on the retry shouldn't depend on whether actshell happened to
             // be switching from a known source.
             string? liveCwd = sourceCwd;
             if (string.IsNullOrEmpty(liveCwd))
@@ -1071,7 +1071,7 @@ public class ConsoleManager
                     Pid = consolePid,
                     Switched = true,
                     DisplayName = deadName,
-                    Output = $"Console {deadName} exited (shell process gone). Pipeline NOT executed — re-execute and splashshell will spin up a fresh console if needed.",
+                    Output = $"Console {deadName} exited (shell process gone). Pipeline NOT executed — re-execute and actshell will spin up a fresh console if needed.",
                 };
             }
 
@@ -1138,7 +1138,7 @@ public class ConsoleManager
                 Pid = consolePid,
                 Switched = true,
                 DisplayName = deadName,
-                Output = $"Console {deadName} died (pipe broken). Pipeline NOT executed — re-execute and splashshell will spin up a fresh console.",
+                Output = $"Console {deadName} died (pipe broken). Pipeline NOT executed — re-execute and actshell will spin up a fresh console.",
             };
         }
     }
@@ -1962,7 +1962,7 @@ public class ConsoleManager
                 // AI command's text and would otherwise leak across into
                 // a user busy line as a stale label. When the worker IS
                 // running an AI command, prefer LastAiCommand (it's the
-                // clean original without any cd preamble splashshell injected),
+                // clean original without any cd preamble actshell injected),
                 // falling back to the worker's text if the proxy never
                 // recorded one.
                 var workerRunning = statusResp.TryGetProperty("runningCommand", out var rc)
@@ -2160,7 +2160,7 @@ public class ConsoleManager
     // --- Pipe enumeration ---
 
     /// <summary>
-    /// Enumerates splashshell Named Pipes.
+    /// Enumerates actshell Named Pipes.
     /// Windows: \\.\pipe\SP.*
     /// Linux/macOS: /tmp/CoreFxPipe_SP.*
     /// </summary>

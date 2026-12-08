@@ -1,6 +1,6 @@
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 public static class RegexPromptDetectorTests
 {

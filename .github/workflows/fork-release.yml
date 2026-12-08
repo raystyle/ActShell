@@ -1,6 +1,6 @@
 name: Fork Release
 
-# raystyle fork release: push a tag matching ray-v* to build and
+# raystyle fork release: push a tag matching act-v* to build and
 # publish a GitHub Release with the three platform binaries. This
 # deliberately does NOT trigger on upstream-style v* tags, so an
 # upstream merge bringing v* tags in never fires this pipeline (and
@@ -11,7 +11,7 @@ name: Fork Release
 on:
   push:
     tags:
-      - 'ray-v*'
+      - 'act-v*'
 
 concurrency:
   group: fork-release-${{ github.ref }}
@@ -31,15 +31,15 @@ jobs:
           - rid: win-x64
             runner: windows-latest
             platform: win32-x64
-            exe: splashshell.exe
+            exe: actshell.exe
           - rid: linux-x64
             runner: ubuntu-latest
             platform: linux-x64
-            exe: splashshell
+            exe: actshell
           - rid: osx-arm64
             runner: macos-latest
             platform: darwin-arm64
-            exe: splashshell
+            exe: actshell
 
     steps:
       - name: Checkout
@@ -51,22 +51,22 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: dotnet restore
-        run: dotnet restore splashshell.csproj -r ${{ matrix.rid }}
+        run: dotnet restore actshell.csproj -r ${{ matrix.rid }}
 
       - name: Verify tag matches csproj version
         shell: bash
         run: |
           set -euo pipefail
-          # ray-v0.15.1-ray.1 → 0.15.1-ray.1 must equal <Version> in csproj
+          # act-v0.15.1-ray.1 → 0.15.1-ray.1 must equal <Version> in csproj
           tag='${{ github.ref_name }}'
-          version="${tag#ray-v}"
-          csproj_version=$(grep -oE '<Version>[^<]+</Version>' splashshell.csproj | head -n1 | sed -E 's/<Version>([^<]+)<\/Version>/\1/')
+          version="${tag#act-v}"
+          csproj_version=$(grep -oE '<Version>[^<]+</Version>' actshell.csproj | head -n1 | sed -E 's/<Version>([^<]+)<\/Version>/\1/')
           echo "tag:     $version"
           echo "csproj:  $csproj_version"
           [[ "$version" == "$csproj_version" ]] || { echo "csproj version mismatch — bump <Version> before tagging" >&2; exit 1; }
 
       - name: dotnet publish (NativeAOT)
-        run: dotnet publish splashshell.csproj -c Release -r ${{ matrix.rid }} -o dist --no-restore
+        run: dotnet publish actshell.csproj -c Release -r ${{ matrix.rid }} -o dist --no-restore
 
       # Run the unit suite on the produced binary — a build that
       # compiles but breaks at runtime should not be released.
@@ -79,7 +79,7 @@ jobs:
       - name: Upload binary artifact
         uses: actions/upload-artifact@v7
         with:
-          name: splashshell-${{ matrix.platform }}
+          name: actshell-${{ matrix.platform }}
           path: dist/${{ matrix.exe }}
           if-no-files-found: error
           retention-days: 7
@@ -102,9 +102,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p release-assets
-          cp artifacts/splashshell-win32-x64/splashshell.exe    "release-assets/splashshell-${{ github.ref_name }}-win32-x64.exe"
-          cp artifacts/splashshell-linux-x64/splashshell        "release-assets/splashshell-${{ github.ref_name }}-linux-x64"
-          cp artifacts/splashshell-darwin-arm64/splashshell     "release-assets/splashshell-${{ github.ref_name }}-darwin-arm64"
+          cp artifacts/actshell-win32-x64/actshell.exe    "release-assets/actshell-${{ github.ref_name }}-win32-x64.exe"
+          cp artifacts/actshell-linux-x64/actshell        "release-assets/actshell-${{ github.ref_name }}-linux-x64"
+          cp artifacts/actshell-darwin-arm64/actshell     "release-assets/actshell-${{ github.ref_name }}-darwin-arm64"
           chmod +x release-assets/*linux* release-assets/*darwin*
           ls -la release-assets/
 
@@ -112,9 +112,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # ray-v0.15.1-ray.1 style tags: strip the ray-v prefix
+          # act-v0.15.1-ray.1 style tags: strip the act-v prefix
           tag='${{ github.ref_name }}'
-          version="${tag#ray-v}"
+          version="${tag#act-v}"
           echo "Extracting changelog for: $version"
           awk -v v="$version" '
             /^## +\[/ {
@@ -136,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create '${{ github.ref_name }}' \
-            --title "splashshell ${{ github.ref_name }}" \
+            --title "actshell ${{ github.ref_name }}" \
             --notes-file release-notes.md \
             --verify-tag \
             release-assets/*

@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using SplashShell.Services;
+using ActShell.Services;
 
-namespace SplashShell.Tests;
+namespace ActShell.Tests;
 
 /// <summary>
 /// Unit tests for <see cref="CommandOutputCapture"/>. The capture replaces

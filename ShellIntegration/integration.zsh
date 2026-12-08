@@ -1,11 +1,11 @@
-# splashshell shell integration for zsh
+# actshell shell integration for zsh
 # Injects OSC 633 escape sequences for command lifecycle tracking.
-# Sourced automatically by splashshell console worker.
+# Sourced automatically by actshell console worker.
 
-if [[ "$__SPLASHSHELL_INJECTED" == "1" ]]; then
+if [[ "$__ACTSHELL_INJECTED" == "1" ]]; then
     return
 fi
-__SPLASHSHELL_INJECTED=1
+__ACTSHELL_INJECTED=1
 
 __rp_osc() {
     printf '\e]633;%s\a' "$1"

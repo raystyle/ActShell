@@ -1,4 +1,4 @@
-namespace SplashShell.Services;
+namespace ActShell.Services;
 
 /// <summary>
 /// Pure utility for resolving a shell / REPL launch argument

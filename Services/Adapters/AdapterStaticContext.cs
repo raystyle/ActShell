@@ -1,9 +1,9 @@
 using YamlDotNet.Serialization;
 
-namespace SplashShell.Services.Adapters;
+namespace ActShell.Services.Adapters;
 
 /// <summary>
-/// Source-generated deserialization context for the splashshell adapter model.
+/// Source-generated deserialization context for the actshell adapter model.
 /// Tells YamlDotNet's StaticGenerator to emit AOT-safe deserializers for
 /// the Adapter record tree instead of using runtime reflection.
 ///
